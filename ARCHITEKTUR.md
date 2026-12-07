@@ -54,7 +54,7 @@ ST = {
               texts:   [ { id, text, corner, align, st, fix } ],
               insets:  [ { id, src: 'region' | 'image', region | img, corner, st, fix } ],
               annots:  [ { id, type, p: [[x, y], …], text?, t?, side?, r?, st, fix } ] } ],   // p in Bildpixeln
-  imgs:   { [id]: { name, mpp, crop, bar, hideBar, … } }
+  imgs:   { [id]: { name, mpp, dim, crop, bar, hideBar, … } }
 }
 IMG = Map(id → { w, h, full, prev, blob, meta })   // die Pixel, nicht in ST
 ```
@@ -132,9 +132,10 @@ Damit funktionieren automatisch: das Feld links und rechts, die Abweichungsanzei
 
 ## Messungen
 
-Zwei Annotationsarten messen im Grundbild: `mline` (Strecke von `p[0]` nach `p[1]`) und `mell` (Kreis/Ellipse: `p` = Enden einer Achse, `r` = andere Achse / diese, 1 = Kreis; so ist die Ellipse beliebig gedreht und überlebt Drehen und `makeBase`).
+Drei Annotationsarten messen im Grundbild: `mline` (Strecke von `p[0]` nach `p[1]`), `mell` (Kreis/Ellipse: `p` = Enden einer Achse, `r` = andere Achse / diese, 1 = Kreis; so ist die Ellipse beliebig gedreht und überlebt Drehen und `makeBase`) und `mang` (Winkel: `p` = Scheitel, Ende Schenkel 1, Ende Schenkel 2; gemessen wird der Innenwinkel). Ein Winkel entsteht in zwei Schritten: Ziehen setzt den ersten Schenkel, danach folgt der zweite dem Zeiger (`drag.t = 'acreate2'`), bis ein Klick ihn festlegt (`finishAngle()`, Esc = `cancelAngle()`).
 
-- `measText()` rechnet mit `ST.imgs[p.img].mpp`, ohne Kalibrierung in Pixeln. Eigener Text in `a.text` ersetzt den Wert, `{}` setzt ihn ein.
+- **Dimension der Kalibrierung:** `ST.imgs[id].mpp` steht in einer SI-Basiseinheit, `ST.imgs[id].dim` sagt, welche: fehlt es, sind es m/px (Realraum, Einheiten `SB_UNITS`), bei `'inv'` m⁻¹/px (reziproker Raum, z. B. FFT, Einheiten `INV_UNITS`). Umgerechnet und automatisch gewählt (`autoUnit()`) wird nur innerhalb einer Dimension. Gleicher Maßstab (`commonT(dim)`), gleiche Balkenlänge (`sharedLen()` je Dimension) und Ebenen im gleichen Maßstab (`defaultT()`) gleichen nur Bilder derselben Dimension ab. ImageJ-TIFFs mit `unit=1/nm` o. ä. werden beim Laden als reziprok erkannt.
+- `measText()` rechnet mit `ST.imgs[p.img].mpp`, ohne Kalibrierung in Pixeln. Reziprok kalibriert zeigt es zusätzlich den Netzebenenabstand (Stilwert `anMInv`): Strecke = Mitte → Reflex, d = 1/g; Kreis = Reflex ↔ Reflex, d = 2/Ø. Winkel sind maßstabsfrei. Eigener Text in `a.text` ersetzt den Wert, `{}` setzt ihn ein.
 - Beschriftung: `a.t` ist die Lage (Strecke: Anteil der Länge; Ellipse: Winkel als Anteil einer Umdrehung), `a.side = 'b'` die andere Seite. Seite `'a'` heißt bei eher waagerechten Linien oben, bei eher senkrechten links – unabhängig von der Zeichenrichtung (`measGeo()`). `measLabelPos()` legt den Textkasten an die Linie; `MEAS_BB` merkt sich seine Lage für Auswahl und Ziehen (Griff `k: 'lbl'` in `drag.t = 'anode'`).
 - Das Aussehen (Pfeilenden, Schrift, Farbe, Richtung, Abstand, Einheit, Genauigkeit) sind normale `an…`-Stilwerte; Lage, Seite und Text sind Inhalt.
 

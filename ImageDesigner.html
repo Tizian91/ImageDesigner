@@ -308,6 +308,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <button data-at="text" title="Text">T</button>
       <button data-at="mline" title="Strecke messen: Pfeil ziehen, die Länge steht daneben (Shift = 45°-Schritte)">📏</button>
       <button data-at="mell" title="Pore messen: über den Durchmesser ziehen = Kreis; an den seitlichen Griffen zur Ellipse formen">⌀</button>
+      <button data-at="mang" title="Winkel messen: vom Scheitel den ersten Schenkel ziehen, dann den zweiten mit einem Klick setzen (Shift = 15°-Schritte)">∠</button>
     </span>
     <span class="seg" id="ptools" hidden title="Was beim Ziehen an den Griffen eines Platzhalters mit dem Bild passiert – Strg beim Ziehen kehrt es um">
       <button data-pm="scale" title="Griffe: das Bild (samt Ebenen) skaliert mit dem Platzhalter">⇲ Bild skaliert mit</button>
@@ -356,7 +357,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <tr><td>▣ Platzhalter <kbd>V</kbd></td><td>Platzhalter verschieben und an den Griffen skalieren; das Bild skaliert mit. <b>Zuschneiden</b>: Umschalter „✂ Zuschneiden“ oder <kbd>Strg</kbd> beim Ziehen eines Griffs – das Bild bleibt stehen, der Platzhalter schneidet ab. Shift/Strg + Klick wählt mehrere. Bei Layout „Frei“: auf leerer Fläche neue Platzhalter aufziehen. Insets in eine andere Ecke ziehen.</td></tr>
       <tr><td>🖼 Bild <kbd>B</kbd></td><td>Bild im Platzhalter verschieben, an den Ecken oder mit dem Mausrad zoomen; der Platzhalter bleibt und schneidet ab. Ist rechts eine <b>Ebene</b> gewählt, wirkt es nur auf sie: ziehen, Ecken = skalieren, runder Griff = drehen.</td></tr>
       <tr><td>⟷ Maßstab <kbd>M</kbd></td><td>Entlang eines vorhandenen Maßstabs im Bild ziehen und die Länge eingeben (Kalibrieren).</td></tr>
-      <tr><td>✎ Annotation <kbd>A</kbd></td><td>Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text einzeichnen (Shift = gerade/rund); ↖ wählt und verschiebt. Die gewählte Annotation an ihren Griffen umformen: Enden bzw. Ecken und Kanten.<br>Messen (Bild kalibriert): 📏 Strecke mit Länge, ⌀ Pore – über den Durchmesser ziehen, seitliche Griffe formen die Ellipse (Shift = Kreis). Die Beschriftung lässt sich entlang der Linie bzw. um die Pore ziehen; über die Linie hinweg wechselt sie die Seite (Shift = Raster).</td></tr>
+      <tr><td>✎ Annotation <kbd>A</kbd></td><td>Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text einzeichnen (Shift = gerade/rund); ↖ wählt und verschiebt. Die gewählte Annotation an ihren Griffen umformen: Enden bzw. Ecken und Kanten.<br>Messen (Bild kalibriert): 📏 Strecke mit Länge, ⌀ Pore – über den Durchmesser ziehen, seitliche Griffe formen die Ellipse (Shift = Kreis), ∠ Winkel – vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen (Shift = 15°-Schritte). Bei reziprok kalibrierten Bildern (FFT, Pixelgröße in nm⁻¹) zeigen Strecke (Mitte → Reflex) und Kreis (Reflex ↔ Reflex) zusätzlich den Netzebenenabstand d. Die Beschriftung lässt sich entlang der Linie bzw. um die Pore oder am Winkelbogen ziehen; über die Linie hinweg wechselt sie die Seite (Shift = Raster).</td></tr>
       <tr><td>⧉ Inset <kbd>I</kbd></td><td>Im Bild einen Ausschnitt aufziehen – er erscheint vergrößert in einer Ecke, auf Wunsch mit Markierung und Verbindungslinien.</td></tr>
     </table>
     <h3>Ebenen (z. B. EDX-Maps über einer REM-Aufnahme)</h3>
@@ -421,7 +422,7 @@ const DEF = {
   insSize: 0.35, insColor: '#ffffff', insW: 1, insPad: 4, insMark: true, insLines: false,
   capOn: false, capText: '', capSize: 9, capAlign: 'justify',
   sameMag: false, magZoom: 1, anDash: 'solid', anCap: 'round',
-  anEnds: 'arrows', anMVal: 'd', anMAxes: false, anLblColor: '#ffffff', anLblSame: true, anMRot: 'along', anLblGap: 2, anMUnit: 'auto', anMDec: 's3',
+  anEnds: 'arrows', anMVal: 'd', anMAxes: false, anLblColor: '#ffffff', anLblSame: true, anMRot: 'along', anLblGap: 2, anMUnit: 'auto', anMDec: 's3', anMInv: 'both',
   scaleWithFig: false, page: '', pageOri: 'p', pageW: 21, pageH: 29.7, pageMargin: 2.5, pageAlign: 'left', exportArea: 'figure',
   colHeads: '', rowHeads: '', headSize: 10, headBold: true, headColor: '#000000', rowRot: true
 };
@@ -639,11 +640,14 @@ function tiffMeta(T, H) {
   }
   // ImageJ: pixel_width in der Beschreibung hat Vorrang. Sonst steht die Kalibrierung in XResolution (Pixel je Bildeinheit) –
   // aber nicht, wenn die Auflösung in Zoll angegeben ist: dann hat ein anderes Programm eine Druckauflösung (z. B. 300 dpi) gesetzt
+  // Reziproke Einheiten (FFT): 1/nm, nm^-1, nm-1, nm⁻¹
   if (!m.mpp && /ImageJ=/.test(desc)) {
-    const u = (/unit=([^\r\n]+)/.exec(desc) || [])[1], f = u && UNIT_M[u.replace(/\\u00B5/i, 'µ').trim()];
+    const u = ((/unit=([^\r\n]+)/.exec(desc) || [])[1] || '').replace(/\\u00B5/i, 'µ').trim();
+    const ri = /^1\s*\/\s*(.+)$/.exec(u) || /^(.+?)\s*(?:\^\s*\(?-1\)?|-1|⁻¹)$/.exec(u), f0 = UNIT_M[ri ? ri[1].trim() : u], f = f0 && (ri ? 1 / f0 : f0);
     const pw = parseFloat((/pixel_width=([\d.eE+-]+)/.exec(desc) || [])[1]);
     if (f && pw > 0) { m.mpp = pw * f; m.src = 'ImageJ-Kalibrierung'; }
     else if (f && T[282] > 0 && T[296] !== 2) { m.mpp = f / T[282]; m.src = 'ImageJ-Kalibrierung'; }
+    if (m.mpp && ri) m.dim = 'inv';
   }
   if (!m.mpp && T[296] === 3 && T[282] > 1e4) { m.mpp = 0.01 / T[282]; m.src = 'TIFF-Auflösung (bitte prüfen)'; }
   if (!m.mpp && T[296] === 2 && T[282] > 25400) { m.mpp = 0.0254 / T[282]; m.src = 'TIFF-Auflösung (bitte prüfen)'; }
@@ -732,7 +736,7 @@ async function loadImageFile(file) {
   }
   const id = uid();
   IMG.set(id, { id, name: file.name, w, h, full, vec, prev: makePrev(full, w, h), blob, meta });
-  ST.imgs[id] = { name: file.name, mpp: meta.mpp || null, mppSrc: meta.src || '', crop: { t: 0, b: 0, l: 0, r: 0 }, bar: meta.bar || 0, hideBar: false, ...extra };
+  ST.imgs[id] = { name: file.name, mpp: meta.mpp || null, mppSrc: meta.src || '', ...(meta.dim === 'inv' ? { dim: 'inv' } : {}), crop: { t: 0, b: 0, l: 0, r: 0 }, bar: meta.bar || 0, hideBar: false, ...extra };
   if (!ST.imgs[id].bar && extra.kind !== 'plot') ST.imgs[id].bar = detectBar(id);
   ST.imgs[id].alpha = hasAlpha(id);
   dbPutImg(id).catch(() => { });
@@ -945,14 +949,15 @@ const baseScale = (p, sr) => (p.fit === 'contain' ? Math.min : Math.max)(p.w / s
 // Gleiche Vergrößerung: alle kalibrierten Bilder bekommen denselben Maßstab (Meter je Figurpixel).
 // Bezug ist das Bild, das am wenigsten vergrößert werden muss, um seinen Platzhalter zu füllen.
 const magOn = p => !!(S.sameMag && p.img && ST.imgs[p.img] && ST.imgs[p.img].mpp > 0);
-function commonT() {
+// Je Dimension (Realraum / reziprok) ein eigener gemeinsamer Maßstab
+function commonT(dim) {
   let t = Infinity;
-  for (const q of ST.panels) if (magOn(q)) { const sr = srcRect(q.img); if (sr) t = Math.min(t, ST.imgs[q.img].mpp / baseScale(q, sr)); }
+  for (const q of ST.panels) if (magOn(q) && dimOf(q.img) === dim) { const sr = srcRect(q.img); if (sr) t = Math.min(t, ST.imgs[q.img].mpp / baseScale(q, sr)); }
   return t;
 }
 function geom(p) {
   const sr = p.img && srcRect(p.img); if (!sr) return null;
-  const s = magOn(p) ? ST.imgs[p.img].mpp / commonT() * (S.magZoom || 1) : baseScale(p, sr) * p.zoom;
+  const s = magOn(p) ? ST.imgs[p.img].mpp / commonT(dimOf(p.img)) * (S.magZoom || 1) : baseScale(p, sr) * p.zoom;
   const x0 = p.x + p.cx * p.w - sr.w * s / 2, y0 = p.y + p.cy * p.h - sr.h * s / 2;
   return { sr, s, x0, y0, w: sr.w * s, h: sr.h * s, toFig: (ix, iy) => [x0 + (ix - sr.x) * s, y0 + (iy - sr.y) * s], toImg: (fx, fy) => [sr.x + (fx - x0) / s, sr.y + (fy - y0) / s] };
 }
@@ -983,7 +988,7 @@ function layerGeo(L, g) {
 // in die sichtbare Fläche des Grundbilds eingepasst (bei gleichem Seitenverhältnis also deckungsgleich)
 function defaultT(baseId, img, calib = true) {
   const s0 = srcRect(baseId), s1 = srcRect(img), m0 = (ST.imgs[baseId] || {}).mpp, m1 = (ST.imgs[img] || {}).mpp;
-  const k = calib && m0 > 0 && m1 > 0 ? m1 / m0 : Math.min(s0.w / s1.w, s0.h / s1.h);
+  const k = calib && m0 > 0 && m1 > 0 && dimOf(baseId) === dimOf(img) ? m1 / m0 : Math.min(s0.w / s1.w, s0.h / s1.h);
   return [k, 0, 0, k, s0.x + s0.w / 2 - k * (s1.x + s1.w / 2), s0.y + s0.h / 2 - k * (s1.y + s1.h / 2)];
 }
 // Maßstab, Drehung, Lage der Ebenenmitte aus der Matrix (eine Scherung wird dabei verworfen) und zurück
@@ -1072,23 +1077,39 @@ const stack = p => p.img ? [{ base: true, id: 'base', img: p.img, adj: p.adj, ti
   name: baseName(p), leg: p.base.leg != null ? p.base.leg : !!autoColor(p.img), legName: p.base.legName }, ...p.layers.map(L => ({ ...L, name: layerName(L) }))] : [];
 
 /* ---------- Maßstabsbalken ---------- */
+// Zwei Dimensionen: Länge (Realraum, d.mpp in m/px) und reziproke Länge (z. B. FFT, d.mpp in m⁻¹/px, d.dim = 'inv').
+// Umgerechnet wird nur innerhalb einer Dimension; Bilder verschiedener Dimension werden nie miteinander abgeglichen.
 const SB_UNITS = [['nm', 1e-9], ['µm', 1e-6], ['mm', 1e-3], ['m', 1]];
-function niceLen(m) {   // Länge in Metern → schöner Wert 1-2-5 und passende Einheit
+const INV_UNITS = [['mm⁻¹', 1e3], ['µm⁻¹', 1e6], ['nm⁻¹', 1e9]];
+const dimOf = id => (ST.imgs[id] || {}).dim === 'inv' ? 'inv' : 'len';
+const unitsOf = dim => dim === 'inv' ? INV_UNITS : SB_UNITS;
+const unitDim = name => INV_UNITS.some(x => x[0] === name) ? 'inv' : 'len';
+const unitFind = name => [...SB_UNITS, ...INV_UNITS].find(x => x[0] === name);
+const setDim = (d, dim) => { if (dim === 'inv') d.dim = 'inv'; else delete d.dim; };
+const defUnit = dim =>dim === 'inv' ? INV_UNITS[2] : SB_UNITS[1];
+// Größte Einheit, in der der Wert noch ≥ 1 ist; reziprok bleibt es bis 0,001 bei nm⁻¹ (FFT-Werte liegen oft unter 1 nm⁻¹)
+const autoUnit = (v, us) => us.reduce((b, x) => v >= x[1] * (us === INV_UNITS ? 1e-3 : 0.9999) ? x : b, us[0]);
+const unitOpts = cur => [['Länge', SB_UNITS], ['reziprok (z. B. FFT)', INV_UNITS]].map(([l, us]) => `<optgroup label="${l}">${us.map(x => `<option${x[0] === cur ? ' selected' : ''}>${x[0]}</option>`).join('')}</optgroup>`).join('');
+function niceLen(m) {   // Länge in Metern (oder m⁻¹) → schöner Wert 1-2-5
   const e = Math.floor(Math.log10(m)), b = m / 10 ** e, n = (b >= 5 ? 5 : b >= 2 ? 2 : 1) * 10 ** e;
   return n;
 }
-function lenLabel(meters) {
-  let u = SB_UNITS[0];
-  for (const x of SB_UNITS) if (meters >= x[1] * 0.9999) u = x;
-  if (meters < 1e-9) u = ['pm', 1e-12];
+function lenLabel(meters, dim) {
+  let u = autoUnit(meters, unitsOf(dim));
+  if (dim !== 'inv' && meters < 1e-9) u = ['pm', 1e-12];
   const v = +(meters / u[1]).toPrecision(6);
   return `${String(v).replace('.', ',')} ${u[0]}`;
 }
-// Gemeinsame Länge für alle Bilder (Option „gleiche Länge“): die kleinste automatische
+const fmtCal = (v, dim) => dim === 'inv' ? lenLabel(v, 'inv') : fmtSI(v, 'm');
+// Gemeinsame Länge (Option „gleiche Länge“): je Dimension die kleinste automatische
 function sharedLen() {
-  if (!S.sbSame && !S.sameMag) return null;
-  const ls = ST.panels.map(p => { const g = geom(p), d = p.img && ST.imgs[p.img]; return g && d && d.mpp && p.sb.on && !p.sb.val ? niceLen(S.sbFrac * p.w / g.s * d.mpp) : null; }).filter(Boolean);
-  return ls.length ? Math.min(...ls) : null;
+  const r = {};
+  if (!S.sbSame && !S.sameMag) return r;
+  for (const p of ST.panels) {
+    const g = geom(p), d = p.img && ST.imgs[p.img];
+    if (g && d && d.mpp && p.sb.on && !p.sb.val) { const k = dimOf(p.img), n = niceLen(S.sbFrac * p.w / g.s * d.mpp); r[k] = Math.min(r[k] ?? Infinity, n); }
+  }
+  return r;
 }
 
 /* ---------- Zeichenliste: reine Funktion von ST zu Grundelementen in Figurpixeln ----------
@@ -1151,9 +1172,9 @@ function textItem(text, align, v, pre) {
 function sbInfo(p, g, shared) {
   const d = p.img && ST.imgs[p.img];
   if (!g || !d || !d.mpp || !p.sb.on) return null;
-  const uf = (SB_UNITS.find(u => u[0] === p.sb.unit) || SB_UNITS[1])[1];
-  const meters = p.sb.val > 0 ? p.sb.val * uf : shared || niceLen(S.sbFrac * p.w / g.s * d.mpp);
-  return { meters, len: meters / d.mpp * g.s, label: lenLabel(meters) };
+  const dim = dimOf(p.img), uf = (unitsOf(dim).find(u => u[0] === p.sb.unit) || defUnit(dim))[1];
+  const meters = p.sb.val > 0 ? p.sb.val * uf : (shared && shared[dim]) || niceLen(S.sbFrac * p.w / g.s * d.mpp);
+  return { meters, len: meters / d.mpp * g.s, label: lenLabel(meters, dim) };
 }
 function sbItem(info, p) {
   if (!info) return null;
@@ -1218,24 +1239,57 @@ function dashFor(style, w, cap) {
    mline: Strecke von p[0] nach p[1]. mell: Kreis/Ellipse; p = Enden einer Achse, a.r = andere Achse / diese (1 = Kreis).
    Beschriftung: a.t = Lage (Strecke: Anteil der Länge; Ellipse: Winkel als Anteil einer Umdrehung, im Uhrzeigersinn ab rechts),
    a.side = 'b' für die andere Seite (Strecke: unten bzw. rechts; Ellipse: innen). Eigener Text a.text, {} = Messwert. */
-const isMeas = a => a.type === 'mline' || a.type === 'mell';
+const isMeas = a => a.type === 'mline' || a.type === 'mell' || a.type === 'mang';
 const isLineLike = a => a.type === 'arrow' || a.type === 'darrow' || a.type === 'line' || a.type === 'mline';
-const T_DEF = { mline: 0.5, mell: 0.875 };
+const T_DEF = { mline: 0.5, mell: 0.875, mang: 0.5 };
+// Winkel: p = [Scheitel, Ende Schenkel 1, Ende Schenkel 2]; gemessen wird der Innenwinkel (0–180°), a.t = Lage der Beschriftung
+// am Bogen (0 = Schenkel 1, 1 = Schenkel 2). Winkel sind maßstabsfrei – auch im FFT gleich.
+const normAng = x => { x %= 2 * Math.PI; return x > Math.PI ? x - 2 * Math.PI : x <= -Math.PI ? x + 2 * Math.PI : x; };
+function angGeo(a, g) {
+  const [V, A, B] = [0, 1, 2].map(i => g.toFig(...(a.p[i] || a.p[a.p.length - 1])));
+  const LA = Math.hypot(A[0] - V[0], A[1] - V[1]), LB = Math.hypot(B[0] - V[0], B[1] - V[1]);
+  const a1 = Math.atan2(A[1] - V[1], A[0] - V[0]), diff = LB > 1e-9 ? normAng(Math.atan2(B[1] - V[1], B[0] - V[0]) - a1) : 0;
+  return { V, A, B, LA, LB, a1, diff };
+}
+const angArcR = (G, w) => Math.max(0, Math.min(0.4 * Math.min(G.LA, G.LB || G.LA), 14 * PT + 2 * w));
+// Punkt q um den Scheitel V so drehen, dass der Winkel zum Strahl V → R ein Vielfaches von 15° ist (Abstand bleibt)
+function angSnap(V, R, q) {
+  const r = Math.atan2(R[1] - V[1], R[0] - V[0]), L = Math.hypot(q[0] - V[0], q[1] - V[1]);
+  const th = r + Math.round(normAng(Math.atan2(q[1] - V[1], q[0] - V[0]) - r) / (Math.PI / 12)) * (Math.PI / 12);
+  return [V[0] + Math.cos(th) * L, V[1] + Math.sin(th) * L];
+}
 const MEAS_BB = new WeakMap();   // Annotation → { c, w, h, rot } der Beschriftung (für Auswahl und Ziehen)
 const MDEC = { s3: 'automatisch (3 gültige Ziffern)', d0: '0', d1: '1', d2: '2', d3: '3' };
 const fmtNum = (x, dec) => (dec && dec[0] === 'd' ? x.toFixed(+dec.slice(1)) : String(+x.toPrecision(3))).replace('.', ',');
-// Messwert in der Kalibrierung des Grundbilds; ohne Kalibrierung in Pixeln
+// Messwert in der Kalibrierung des Grundbilds; ohne Kalibrierung in Pixeln.
+// Reziprok kalibriert (FFT): zusätzlich Netzebenenabstand d. Strecke = Mitte → Reflex: d = 1/g; Kreis = Reflex ↔ Reflex: d = 2/Ø
 function measText(a, p, v) {
+  if (a.type === 'mang') {   // automatisch: eine Nachkommastelle
+    const A = a.p[0], q = (i) => a.p[i] || a.p[1], d = v('anMDec');
+    const x = Math.abs(normAng(Math.atan2(q(2)[1] - A[1], q(2)[0] - A[0]) - Math.atan2(q(1)[1] - A[1], q(1)[0] - A[0]))) * 180 / Math.PI;
+    return `${fmtNum(x, d && d[0] === 'd' ? d : 'd1')}°`;
+  }
   const d = p.img && ST.imgs[p.img], mpp = d && d.mpp, dec = v('anMDec'), A = a.p[0], B = a.p[1] || a.p[0];
   const L1 = Math.hypot(B[0] - A[0], B[1] - A[1]), L2 = a.type === 'mell' ? L1 * (a.r ?? 1) : 0;
+  const inv = !!mpp && d.dim === 'inv', us = inv ? INV_UNITS : SB_UNITS, want = v('anMUnit');
   let u = ['px', 1];
-  if (mpp) u = SB_UNITS.find(x => x[0] === v('anMUnit')) || SB_UNITS.reduce((b, x) => Math.max(L1, L2) * mpp >= x[1] * 0.9999 ? x : b, SB_UNITS[0]);
-  const k = (mpp || 1) / u[1];
-  if (a.type === 'mline') return `${fmtNum(L1 * k, dec)} ${u[0]}`;
-  const dTxt = Math.abs((a.r ?? 1) - 1) < 1e-3 ? `Ø ${fmtNum(L1 * k, dec)} ${u[0]}` : `${fmtNum(Math.max(L1, L2) * k, dec)} × ${fmtNum(Math.min(L1, L2) * k, dec)} ${u[0]}`;
-  const aTxt = `A = ${fmtNum(Math.PI / 4 * L1 * L2 * k * k, dec)} ${u[0]}²`, w = v('anMVal');
+  if (mpp) u = us.find(x => x[0] === want) || autoUnit(Math.max(L1, L2) * mpp, us);
+  const k = (mpp || 1) / u[1], sq = inv ? u[0].replace('⁻¹', '⁻²') : u[0] + '²';
+  // Netzebenenabstände zu reziproken Abständen (in Bildpixeln), in einer gemeinsamen Längeneinheit
+  const dSp = (...gs) => {
+    if (gs.some(x => !(x > 0))) return 'd = –';
+    const ds = gs.map(x => 1 / (x * mpp)), du = SB_UNITS.find(x => x[0] === want) || autoUnit(Math.max(...ds), SB_UNITS);
+    return `d = ${ds.map(x => fmtNum(x / du[1], dec)).join(' / ')} ${du[0]}`;
+  };
+  const withD = (gTxt, ...gs) => { if (!inv) return gTxt; const m = v('anMInv'); return m === 'g' ? gTxt : m === 'd' ? dSp(...gs) : gTxt + '\n' + dSp(...gs); };
+  if (a.type === 'mline') return withD(`${fmtNum(L1 * k, dec)} ${u[0]}`, L1);
+  const circ = Math.abs((a.r ?? 1) - 1) < 1e-3;
+  const dTxt = circ ? withD(`Ø ${fmtNum(L1 * k, dec)} ${u[0]}`, L1 / 2) : withD(`${fmtNum(Math.max(L1, L2) * k, dec)} × ${fmtNum(Math.min(L1, L2) * k, dec)} ${u[0]}`, Math.max(L1, L2) / 2, Math.min(L1, L2) / 2);
+  const aTxt = `A = ${fmtNum(Math.PI / 4 * L1 * L2 * k * k, dec)} ${sq}`, w = v('anMVal');
   return w === 'area' ? aTxt : w === 'both' ? dTxt + '\n' + aTxt : dTxt;
 }
+// Messung auf einem reziprok kalibrierten Bild?
+const measInv = a => { if (!isMeas(a) || a.type === 'mang') return false; const p = ST.panels.find(q => q.annots.includes(a)), d = p && p.img && ST.imgs[p.img]; return !!(d && d.mpp && d.dim === 'inv'); };
 const measLabelText = (a, p, v) => { const m = measText(a, p, v); return a.text && a.text.trim() ? a.text.replace(/\{\}/g, m) : m; };
 // Lage in Figurpixeln. Strecke: n zeigt zur Seite 'a' – oben bei eher waagerechten, links bei eher senkrechten Linien,
 // unabhängig von der Zeichenrichtung. Ellipse: Mitte C, Halbachsen ra (entlang u) und rb (entlang n), Drehung ang.
@@ -1254,6 +1308,10 @@ function ellRho(G, q) {
 // Mitte und Drehung (Grad) der Beschriftung mit Größe it.w × it.h
 function measLabelPos(a, G, it, v) {
   const sgn = a.side === 'b' ? -1 : 1, gap = (v('anLblGap') + v('anW') / 2) * PT, t = a.t ?? T_DEF[a.type];
+  if (a.type === 'mang') {   // außerhalb des Bogens, in Richtung der gewählten Stelle am Bogen
+    const th = G.a1 + t * G.diff, d = [Math.cos(th), Math.sin(th)], o = angArcR(G, v('anW') * PT) + gap + Math.abs(d[0]) * it.w / 2 + Math.abs(d[1]) * it.h / 2;
+    return { c: [G.V[0] + d[0] * o, G.V[1] + d[1] * o], rot: 0 };
+  }
   if (a.type === 'mline') {
     const Q = [G.A[0] + (G.B[0] - G.A[0]) * t, G.A[1] + (G.B[1] - G.A[1]) * t], n = [G.n[0] * sgn, G.n[1] * sgn];
     if (v('anMRot') === 'along') {   // lesbar halten: nie über Kopf, senkrecht von unten nach oben
@@ -1283,6 +1341,11 @@ function inMeasLabel(a, pt, tol = 0) {
 }
 // Beschriftung ziehen: entlang der Strecke bzw. um die Ellipse; über die Linie hinweg wechselt die Seite. Shift = Raster
 function dragMeasLabel(d, pt, snap) {
+  if (d.a.type === 'mang') {   // am Bogen entlang (auch etwas über die Schenkel hinaus); Shift = Viertel
+    const G = angGeo(d.a, d.g); if (Math.abs(G.diff) < 1e-6) return;
+    let t = clamp(normAng(Math.atan2(pt.y - G.V[1], pt.x - G.V[0]) - G.a1) / G.diff, -0.25, 1.25); if (snap) t = Math.round(t * 4) / 4;
+    d.a.t = t; return;
+  }
   const G = measGeo(d.a, d.g), q = [pt.x, pt.y], q0 = [d.pt0.x, d.pt0.y];
   if (d.a.type === 'mline') {
     const proj = r => ((r[0] - G.A[0]) * G.u[0] + (r[1] - G.A[1]) * G.u[1]) / G.L;
@@ -1334,6 +1397,14 @@ function annotOps(a, g, p) {
       o.push({ k: 'path', d: [G.A, G.B].map(q => `M${f2(q[0] - n[0] * tl)} ${f2(q[1] - n[1] * tl)}L${f2(q[0] + n[0] * tl)} ${f2(q[1] + n[1] * tl)}`).join(''), stroke: col, sw: w, cap: 'butt' });
     }
     o.unshift({ k: 'path', d: `M${f2(s[0])} ${f2(s[1])}L${f2(e[0])} ${f2(e[1])}`, stroke: col, sw: w, cap: ends === 'ticks' ? 'butt' : cap, dash });
+    measLabelOps(a, p, v, G, o);
+  } else if (a.type === 'mang') {   // zwei Schenkel vom Scheitel aus und der Bogen des Innenwinkels
+    const G = angGeo(a, g), r = angArcR(G, w), xy = q => `${f2(q[0])} ${f2(q[1])}`;
+    o.push({ k: 'path', d: `M${xy(G.A)}L${xy(G.V)}L${xy(G.B)}`, stroke: col, sw: w, cap, join, dash });
+    if (r > 0 && Math.abs(G.diff) > 1e-3) {
+      const e1 = [G.V[0] + r * Math.cos(G.a1), G.V[1] + r * Math.sin(G.a1)], e2 = [G.V[0] + r * Math.cos(G.a1 + G.diff), G.V[1] + r * Math.sin(G.a1 + G.diff)];
+      o.push({ k: 'path', d: `M${xy(e1)}A${f2(r)} ${f2(r)} 0 0 ${G.diff > 0 ? 1 : 0} ${xy(e2)}`, stroke: col, sw: w * 0.75, cap, dash });
+    }
     measLabelOps(a, p, v, G, o);
   } else if (a.type === 'mell') {
     const G = measGeo(a, g);
@@ -1737,7 +1808,7 @@ function drawOverlay(ctx, r) {
       if (a) {
         const b = annotBox(a, h.g), hs = annotHandles(a, h.g);
         ctx.strokeStyle = acc; ctx.lineWidth = px; ctx.setLineDash([3 * px, 3 * px]);
-        if (!isLineLike(a) && a.type !== 'mell') ctx.strokeRect(b[0] - 3 * px, b[1] - 3 * px, b[2] + 6 * px, b[3] + 6 * px);
+        if (!isLineLike(a) && a.type !== 'mell' && a.type !== 'mang') ctx.strokeRect(b[0] - 3 * px, b[1] - 3 * px, b[2] + 6 * px, b[3] + 6 * px);
         const lb = isMeas(a) && MEAS_BB.get(a);   // Beschriftung einer Messung: zum Ziehen markiert
         if (lb) { ctx.save(); ctx.translate(lb.c[0], lb.c[1]); ctx.rotate(lb.rot * Math.PI / 180); ctx.strokeRect(-lb.w / 2 - 2 * px, -lb.h / 2 - 2 * px, lb.w + 4 * px, lb.h + 4 * px); ctx.restore(); }
         ctx.setLineDash([]); ctx.fillStyle = '#fff';
@@ -1786,7 +1857,7 @@ function annotBox(a, g) {
 // Mess-Ellipse an den Enden der Achse (0/1) und der Nebenachse (k = 'm')
 function annotHandles(a, g) {
   if (a.type === 'mell') { const G = measGeo(a, g); return [{ k: 0, x: G.A[0], y: G.A[1] }, { k: 1, x: G.B[0], y: G.B[1] }, ...[1, -1].map(s => ({ k: 'm', x: G.C[0] + s * G.n[0] * G.rb, y: G.C[1] + s * G.n[1] * G.rb }))]; }
-  if (isLineLike(a)) return a.p.map((q, k) => { const [x, y] = g.toFig(q[0], q[1]); return { k, x, y }; });
+  if (isLineLike(a) || a.type === 'mang') return a.p.map((q, k) => { const [x, y] = g.toFig(q[0], q[1]); return { k, x, y }; });
   if (a.type !== 'rect' && a.type !== 'ellipse') return [];
   const b = annotBox(a, g), R = { x: b[0], y: b[1], w: b[2], h: b[3] };
   return HANDLES.map(k => { const [x, y] = handlePos(R, k); return { k, x, y }; });
@@ -1823,7 +1894,8 @@ function hitAnnot(pt) {
       if (isMeas(a) && inMeasLabel(a, pt, tol / 2)) return { p, a, lbl: true };
       if (a.type === 'mell') { const G = measGeo(a, h.g); if (ellRho(G, [pt.x, pt.y]) <= 1 + tol / Math.min(G.ra, G.rb)) return { p, a }; continue; }
       const P = a.p.map(q => h.g.toFig(q[0], q[1])), b = annotBox(a, h.g);
-      if (isLineLike(a) && segDist(pt, P[0], P[1]) < tol + sv('anW', a, p) * PT) return { p, a };
+      if (a.type === 'mang') { if (P[2] && Math.min(segDist(pt, P[0], P[1]), segDist(pt, P[0], P[2])) < tol + sv('anW', a, p) * PT) return { p, a }; continue; }
+      if (isLineLike(a) &&segDist(pt, P[0], P[1]) < tol + sv('anW', a, p) * PT) return { p, a };
       if (!isLineLike(a) && inR(pt, { x: b[0], y: b[1], w: b[2], h: b[3] }, tol)) return { p, a };
     }
   }
@@ -1881,11 +1953,14 @@ function popup(title, html, at, onOk) {
   const first = pop.querySelector('input,textarea,select'); if (first) { first.focus(); first.select && first.select(); }
 }
 function closePop() { if (popDone) popDone(false); }
-const unitSel = cur => `<select>${SB_UNITS.map(u => `<option${u[0] === cur ? ' selected' : ''}>${u[0]}</option>`).join('')}</select>`;
 
 /* ---------- Werkzeuge ---------- */
+// Winkel im Entstehen (zweiter Schenkel folgt dem Zeiger): festlegen bzw. verwerfen
+function finishAngle() { drag = null; commit(); buildList(); refreshItemProps(); render(); }
+function cancelAngle() { const d = drag; drag = null; d.p.annots = d.p.annots.filter(a => a !== d.a); selItem = null; buildProps(); render(); }
 function setMode(m) {
   if (REG && m !== 'reg') { REG = null; buildProps(); }   // Passpunkte: Wechsel des Werkzeugs beendet die Ausrichtung (Ergebnis bleibt)
+  if (drag && drag.t === 'acreate2') finishAngle();
   mode = m; drag = null; closePop();
   $$('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m || (m === 'reg' && b.dataset.mode === 'image')));
   $('#atools').hidden = m !== 'annot';
@@ -1994,6 +2069,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (e.button !== 0) return;
+  if (drag && drag.t === 'acreate2') { finishAngle(); return; }
   closePop();
   const pt = figPt(e), tol = 7 / zoom;
   try { cv.setPointerCapture(e.pointerId); } catch { }
@@ -2069,10 +2145,10 @@ cv.addEventListener('pointerdown', e => {
       });
       return;
     }
-    const a = { id: uid(), type: atool, p: [ip, ip.slice()], st: {} };   // Stil kommt aus dem Standard (folgt ihm auch später)
+    const a = { id: uid(), type: atool, p: atool === 'mang' ? [ip, ip.slice(), ip.slice()] : [ip, ip.slice()], st: {} };   // Stil kommt aus dem Standard (folgt ihm auch später)
     p.annots.push(a); selItem = { kind: 'annot', id: a.id };
     drag = { t: 'acreate', p, a, g, pt0: pt };
-    if (isMeas(a) && !(ST.imgs[p.img] || {}).mpp) toast('Bild nicht kalibriert – Messwert in Pixeln (Werkzeug „⟷ Maßstab“ kalibriert)');
+    if (isMeas(a) && a.type !== 'mang' && !(ST.imgs[p.img] || {}).mpp) toast('Bild nicht kalibriert – Messwert in Pixeln (Werkzeug „⟷ Maßstab“ kalibriert)');
     return;
   }
   if (mode === 'inset') {
@@ -2168,7 +2244,14 @@ cv.addEventListener('pointermove', e => {
         if (d.a.type === 'rect' || d.a.type === 'ellipse') { const s = Math.max(Math.abs(dx), Math.abs(dy)); q = { x: d.pt0.x + Math.sign(dx) * s, y: d.pt0.y + Math.sign(dy) * s }; }
         else { const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(dx, dy); q = { x: d.pt0.x + Math.cos(ang) * L, y: d.pt0.y + Math.sin(ang) * L }; }
       }
-      d.a.p[1] = d.g.toImg(q.x, q.y); break;
+      d.a.p[1] = d.g.toImg(q.x, q.y);
+      if (d.a.type === 'mang') d.a.p[2] = d.a.p[1].slice();   // zweiter Schenkel folgt nach dem Loslassen
+      break;
+    }
+    case 'acreate2': {   // Winkel: zweiter Schenkel folgt dem Zeiger bis zum Klick; Shift = 15°-Schritte zum ersten
+      const V = d.g.toFig(...d.a.p[0]), A = d.g.toFig(...d.a.p[1]);
+      const q = e.shiftKey ? angSnap(V, A, [pt.x, pt.y]) : [pt.x, pt.y];
+      d.a.p[2] = d.g.toImg(q[0], q[1]); break;
     }
     case 'amove': d.a.p = d.p0.map(q => [q[0] + dx / d.g.s, q[1] + dy / d.g.s]); break;
     case 'anode': {
@@ -2179,8 +2262,9 @@ cv.addEventListener('pointermove', e => {
       }
       const P = d.P0, toI = q => d.g.toImg(q[0], q[1]);
       if (typeof d.k === 'number') {   // Ende eines Pfeils/einer Linie; Shift = in 45°-Schritten um das andere Ende
-        const o = P[1 - d.k]; let q = [pt.x, pt.y];
-        if (e.shiftKey) { const ang = Math.round(Math.atan2(q[1] - o[1], q[0] - o[0]) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(q[0] - o[0], q[1] - o[1]); q = [o[0] + Math.cos(ang) * L, o[1] + Math.sin(ang) * L]; }
+        const isAng = d.a.type === 'mang', o = isAng ? P[0] : P[1 - d.k]; let q = [pt.x, pt.y];
+        if (isAng && d.k > 0 && e.shiftKey) q = angSnap(P[0], P[3 - d.k], q);   // Winkel: Schenkel in 15°-Schritten zum anderen
+        else if (!isAng && e.shiftKey) { const ang = Math.round(Math.atan2(q[1] - o[1], q[0] - o[0]) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(q[0] - o[0], q[1] - o[1]); q = [o[0] + Math.cos(ang) * L, o[1] + Math.sin(ang) * L]; }
         d.a.p[d.k] = toI(q);
       } else {   // Rechteck/Ellipse: Ecke oder Kante ziehen; Shift an einer Ecke = Seitenverhältnis halten
         const k = d.k, X0 = Math.min(P[0][0], P[1][0]), X1 = Math.max(P[0][0], P[1][0]), Y0 = Math.min(P[0][1], P[1][1]), Y1 = Math.max(P[0][1], P[1][1]);
@@ -2215,7 +2299,10 @@ cv.addEventListener('pointerup', e => {
   if (!d) return;
   const p = d.p, pt = figPt(e);
   if (d.t === 'acreate' && !d.moved) { p.annots = p.annots.filter(a => a !== d.a); selItem = null; render(); return; }
-  if (d.t === 'pcreate') {
+  if (d.t === 'acreate' && d.a.type === 'mang') {   // erster Schenkel steht; der zweite folgt dem Zeiger bis zum nächsten Klick
+    drag = { t: 'acreate2', p, a: d.a, g: d.g, moved: true };
+    toast('Zweiten Schenkel setzen: klicken (Shift = 15°-Schritte, Esc = abbrechen)'); render(); return;
+  }  if (d.t === 'pcreate') {
     const x = Math.min(d.a.x, d.b.x), y = Math.min(d.a.y, d.b.y), w = Math.abs(d.b.x - d.a.x), h = Math.abs(d.b.y - d.a.y);
     if (d.moved && w > 8 && h > 8) { const q = newPanel(); Object.assign(q, { x, y, w, h }); ST.panels.push(q); sel = q.id; msel = new Set([q.id]); commit(); refreshAll(); }
     else render();
@@ -2227,13 +2314,13 @@ cv.addEventListener('pointerup', e => {
   }
   if (d.t === 'measure' && d.moved) {
     const pxLen = Math.hypot(d.b.x - d.a.x, d.b.y - d.a.y) / d.g.s;
-    popup('Maßstab kalibrieren', `<div class="hint">Gezeichnete Strecke: ${r2(pxLen)} Bildpixel</div><div class="row"><span>entspricht</span><input type="number" step="any" min="0" style="width:90px">${unitSel('µm')}</div>
+    popup('Maßstab kalibrieren', `<div class="hint">Gezeichnete Strecke: ${r2(pxLen)} Bildpixel</div><div class="row"><span>entspricht</span><input type="number" step="any" min="0" style="width:90px"><select>${unitOpts(defUnit(dimOf(p.img))[0])}</select></div>
       <div class="row"><label><input type="checkbox"> auch für alle anderen Bilder gleicher Größe</label></div>`, { x: e.clientX, y: e.clientY }, pop => {
       const v = parseFloat(pop.querySelector('input[type=number]').value.replace(',', '.')), u = pop.querySelector('select').value;
       if (!(v > 0)) { toast('Bitte eine Länge eingeben'); return; }
-      const mpp = v * SB_UNITS.find(x => x[0] === u)[1] / pxLen, all = pop.querySelector('input[type=checkbox]').checked, me = IMG.get(p.img);
-      for (const [id, d2] of Object.entries(ST.imgs)) if (id === p.img || (all && IMG.get(id) && IMG.get(id).w === me.w && IMG.get(id).h === me.h)) { d2.mpp = mpp; d2.mppSrc = 'nachgezeichnet'; }
-      p.sb.on = true; commit(); buildProps(); render(); toast(`Kalibriert: ${fmtSI(mpp, 'm')} je Pixel`);
+      const mpp = v * unitFind(u)[1] / pxLen, dim = unitDim(u), all = pop.querySelector('input[type=checkbox]').checked, me = IMG.get(p.img);
+      for (const [id, d2] of Object.entries(ST.imgs)) if (id === p.img || (all && IMG.get(id) && IMG.get(id).w === me.w && IMG.get(id).h === me.h)) { d2.mpp = mpp; d2.mppSrc = 'nachgezeichnet'; setDim(d2, dim); }
+      p.sb.on = true; commit(); buildProps(); render(); toast(`Kalibriert: ${fmtCal(mpp, dim)} je Pixel`);
     });
     render(); return;
   }
@@ -2363,7 +2450,7 @@ async function loadInto(files, target, inset, at) {
     if (k === 0) sel = p.id;
     k++;
     const m = ST.imgs[id];
-    if (m.mpp) toast(`${f.name}: Pixelgröße ${fmtSI(m.mpp, 'm')} aus ${m.mppSrc}`);
+    if (m.mpp) toast(`${f.name}: Pixelgröße ${fmtCal(m.mpp, dimOf(id))} aus ${m.mppSrc}`);
   }
   commit(); refreshAll();
 }
@@ -2380,7 +2467,7 @@ async function addLayers(p, files, under) {
     const L = newLayer(id, defaultT(p.img, id));
     p.layers.push(L); last = L;
     const d0 = ST.imgs[p.img] || {}, d1 = ST.imgs[id] || {};
-    if (d0.mpp && d1.mpp && !under) toast(`„${layerName(L)}“ im gleichen Maßstab eingesetzt (beide kalibriert)`);
+    if (d0.mpp && d1.mpp && dimOf(p.img) === dimOf(id) && !under) toast(`„${layerName(L)}“ im gleichen Maßstab eingesetzt (beide kalibriert)`);
   }
   if (!last) return;
   sel = p.id; msel = new Set([p.id]);
@@ -2484,7 +2571,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); regUndo(); return; }
   }
   const p = selP();
-  if (e.key === 'Escape') { if (drag) { drag = null; render(); } else if (selItem) select(sel); else if (layerById(p, selLayer)) { selLayer = null; buildProps(); render(); } else select(null); return; }
+  if (e.key === 'Escape') { if (drag && drag.t === 'acreate2') cancelAngle(); else if (drag) { drag = null; render(); } else if (selItem) select(sel); else if (layerById(p, selLayer)) { selLayer = null; buildProps(); render(); } else select(null); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && p) {
     e.preventDefault();
     if (selItem && selItem.kind === 'annot') p.annots = p.annots.filter(a => a.id !== selItem.id);
@@ -2617,7 +2704,7 @@ function movePanel(i, j) { const [p] = ST.panels.splice(i, 1); ST.panels.splice(
 /* ---------- Seitenleiste: ausgewählter Platzhalter ---------- */
 const CORNERS = { ul: 'oben links', uc: 'oben Mitte', ur: 'oben rechts', ll: 'unten links', lc: 'unten Mitte', lr: 'unten rechts' };
 const optList = (o, cur) => Object.entries(o).map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
-const ANAME = { arrow: 'Pfeil', darrow: 'Doppelpfeil', line: 'Linie', rect: 'Rechteck', ellipse: 'Ellipse', text: 'Text', mline: 'Strecke', mell: 'Kreis/Ellipse' };
+const ANAME = { arrow: 'Pfeil', darrow: 'Doppelpfeil', line: 'Linie', rect: 'Rechteck', ellipse: 'Ellipse', text: 'Text', mline: 'Strecke', mell: 'Kreis/Ellipse', mang: 'Winkel' };
 
 /* ---------- Stil-Tabelle: eine Quelle für links (Standard, data-k) und rechts (nur die Auswahl, el.st) ----------
    F: Eingabefeld je Schlüssel. KIND: Zeilen je Elementart; das optionale dritte Feld blendet eine Zeile rechts je nach Element aus. */
@@ -2632,7 +2719,8 @@ const F = {
   anColor: ['color'], anW: ['num', 0.25, 0.25], anDash: ['sel', ADASH_LABEL], anCap: ['sel', { round: 'rund', butt: 'eckig' }], anSize: ['num', 0.5, 3], anBold: ['chk', 'fett'],
   anEnds: ['sel', { arrows: 'Doppelpfeil', arrow: 'Pfeil', ticks: 'Endstriche', none: 'ohne' }], anMVal: ['sel', { d: 'Durchmesser', area: 'Fläche', both: 'beides' }], anMAxes: ['chk', 'Achsen'],
   anLblColor: ['color'], anLblSame: ['chk', 'wie Linie'], anMRot: ['sel', { along: 'entlang der Linie', horiz: 'waagerecht' }], anLblGap: ['num', 0.5, 0],
-  anMUnit: ['sel', { auto: 'automatisch', ...Object.fromEntries(SB_UNITS.map(x => [x[0], x[0]])) }], anMDec: ['sel', MDEC],
+  anMUnit: ['sel', { auto: 'automatisch', ...Object.fromEntries([...SB_UNITS, ...INV_UNITS].map(x => [x[0], x[0]])) }], anMDec: ['sel', MDEC],
+  anMInv: ['sel', { both: 'g und d', g: 'nur g (reziprok)', d: 'nur d (Netzebenenabstand)' }],
   insSize: ['num', 0.05, 0.05, 0.95], insColor: ['color'], insW: ['num', 0.25, 0],
   lblPad: ['num', 0.5, 0], sbPad: ['num', 0.5, 0], txtPad: ['num', 0.5, 0], insPad: ['num', 0.5, 0],
 };
@@ -2644,7 +2732,7 @@ const KIND = {
   sb: { name: 'Maßstabsbalken', many: 'Platzhaltern', rows: [['Farbe / Dicke (pt)', ['sbColor', 'sbW']], ['Schrift (pt)', ['sbSize', 'sbBold']], ['Beschriftung', ['sbText']], ['Enden', ['sbEnds']], ...boxRows('sb'), ['Ecke / Abstand zum Rand (pt)', ['sbCorner', 'sbPad']]] },
   frame: { name: 'Rahmen & Bildfläche', many: 'Platzhaltern', rows: [['', ['frameOn']], ['Rahmen Farbe / Breite (pt)', ['frameColor', 'frameW']], ['Hintergrund leerer Bildflächen', ['panelBg', 'panelBgOff']]] },
   txt: { name: 'Textfeld', many: 'Textfeldern', rows: [['Größe (pt) / Farbe', ['txtSize', 'txtColor', 'txtBold']], ...boxRows('txt'), ['Abstand zum Rand (pt)', ['txtPad']]] },
-  an: { name: 'Annotation', many: 'Annotationen', rows: [['Farbe', ['anColor']], ['Messwert: Einheit / Nachkommastellen', ['anMUnit', 'anMDec'], isMeas],['Linie (pt) / Stil / Enden', ['anW', 'anDash', 'anCap'], notText],
+  an: { name: 'Annotation', many: 'Annotationen', rows: [['Farbe', ['anColor']], ['Messwert: Einheit / Nachkommastellen', ['anMUnit', 'anMDec'], isMeas], ['Messwert im FFT (reziprok)', ['anMInv'], measInv], ['Linie (pt) / Stil / Enden', ['anW', 'anDash', 'anCap'], notText],
     ['Messstrecke: Enden', ['anEnds'], a => a.type === 'mline'], ['Messellipse: Wert', ['anMVal', 'anMAxes'], a => a.type === 'mell'],
     ['Schrift (pt)', ['anSize', 'anBold'], hasLbl], ['Messtext Farbe', ['anLblColor', 'anLblSame'], isMeas], ['Messtext Richtung', ['anMRot'], a => a.type === 'mline'],
     ['Messtext Abstand (pt)', ['anLblGap'], isMeas], ...boxRows('an', hasLbl)] },
@@ -2730,11 +2818,12 @@ function buildProps() {
       <p class="hint">Füllen, Einpassen, Zoom und Drehen gelten für den ganzen Platzhalter; die Ebenen bleiben auf dem Grundbild liegen.</p>`;
     h += layersHTML(p, d, im);
     h += `<div class="sub">Maßstab</div>
-      <div class="row"><span>Pixelgröße</span><input type="number" step="any" min="0" id="mppVal" value="${d.mpp ? +(d.mpp / mppUnit(d.mpp)[1]).toPrecision(6) : ''}" placeholder="unbekannt" style="width:90px"><select id="mppUnit">${SB_UNITS.map(x => `<option${d.mpp && mppUnit(d.mpp)[0] === x[0] ? ' selected' : ''}>${x[0]}</option>`).join('')}</select><span class="hint">/ px</span></div>
+      <div class="row"><span>Pixelgröße</span><input type="number" step="any" min="0" id="mppVal" value="${d.mpp ? +(d.mpp / mppUnit(d)[1]).toPrecision(6) : ''}" placeholder="unbekannt" style="width:90px"><select id="mppUnit">${unitOpts(mppUnit(d)[0])}</select><span class="hint">/ px</span></div>
+      ${dimOf(p.img) === 'inv' ? '<div class="hint">Reziprok kalibriert (z. B. FFT): Strecke von der Mitte zum Reflex → d = 1/g; Kreis von Reflex zu Reflex → d = 2/Ø.</div>' : ''}
       <div class="hint">${d.mpp ? 'Quelle: ' + esc(d.mppSrc || 'eingegeben') : 'Nicht kalibriert: Werkzeug „⟷ Maßstab“ wählen und im Bild entlang eines bekannten Maßstabs ziehen.'}</div>
       <div class="btns"><button data-act="calib">Maßstab nachzeichnen</button>${d.mpp ? '<button data-act="mppAll">Kalibrierung auf alle Bilder</button><button data-act="mpp0">Löschen</button>' : ''}</div>
       <div class="row"><label><input type="checkbox" data-b="p:sb.on"${p.sb.on ? ' checked' : ''}> Maßstabsbalken zeigen</label></div>
-      <div class="row"><span>Länge</span><input type="number" step="any" min="0" data-b="p:sb.val" value="${p.sb.val ?? ''}" placeholder="auto" style="width:72px"><select data-b="p:sb.unit">${optList(Object.fromEntries(SB_UNITS.map(x => [x[0], x[0]])), p.sb.unit)}</select></div>
+      <div class="row"><span>Länge</span><input type="number" step="any" min="0" data-b="p:sb.val" value="${p.sb.val ?? ''}" placeholder="auto" style="width:72px"><select data-b="p:sb.unit">${(us => optList(Object.fromEntries(us.map(x => [x[0], x[0]])), us.some(x => x[0] === p.sb.unit) ? p.sb.unit : defUnit(dimOf(p.img))[0]))(unitsOf(dimOf(p.img)))}</select></div>
       <p class="hint">Aussehen und Ecke des Balkens: oben unter „Aussehen“.</p>`;
   }
   h += `<div class="sub">Textfelder</div>`;
@@ -2757,7 +2846,7 @@ function buildProps() {
     if (a) h += `<div class="card"><div class="row"><b>${ANAME[a.type]}</b><span style="flex:1"></span><button class="mini" data-act="adel">✕</button></div>` +
       (a.type === 'text' ? `<textarea data-b="an:text">${esc(a.text)}</textarea>` : '') +
       (a.type === 'arrow' || a.type === 'darrow' ? `<div class="row"><span>Spitzen</span><span class="seg">${[['arrow', '➝ am Ende'], ['darrow', '⟷ an beiden Enden']].map(([t, l]) => `<button class="mini${a.type === t ? ' on' : ''}" data-act="atype" data-v="${t}">${l}</button>`).join('')}</span></div>` : '') + (isMeas(a) ? measPropsHTML(a, p) : '') + styBlock('an', ['an'], a, p) + '</div>';
-    h += `<p class="hint">Werkzeug „✎ Annotation“ (A) wählen: Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text. Shift = gerade/rund. Annotationen hängen am Bild und wandern beim Verschieben mit. Eine ausgewählte Annotation lässt sich an ihren Griffen umformen: Pfeil, Doppelpfeil und Linie an den Enden (Shift = 45°-Schritte), Rechteck und Ellipse an Ecken und Kanten (Shift = Seitenverhältnis halten). Messen: 📏 Strecke, ⌀ Pore (über den Durchmesser ziehen; seitliche Griffe = Ellipse, Shift = Kreis); die Beschriftung im Bild entlang ziehen, über die Linie hinweg wechselt die Seite.</p>`;
+    h += `<p class="hint">Werkzeug „✎ Annotation“ (A) wählen: Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text. Shift = gerade/rund. Annotationen hängen am Bild und wandern beim Verschieben mit. Eine ausgewählte Annotation lässt sich an ihren Griffen umformen: Pfeil, Doppelpfeil und Linie an den Enden (Shift = 45°-Schritte), Rechteck und Ellipse an Ecken und Kanten (Shift = Seitenverhältnis halten). Messen: 📏 Strecke, ⌀ Pore (über den Durchmesser ziehen; seitliche Griffe = Ellipse, Shift = Kreis), ∠ Winkel (vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen; Shift = 15°-Schritte, Esc = abbrechen); die Beschriftung im Bild entlang ziehen, über die Linie hinweg wechselt die Seite.</p>`;
   }
   h += `<div class="btns" style="margin-top:10px"><button data-act="dup">Duplizieren</button><button data-act="pdel">Platzhalter entfernen</button></div>`;
   box.innerHTML = h;
@@ -2765,13 +2854,14 @@ function buildProps() {
 }
 // Messung: Wert, eigener Text, Seite und Lage der Beschriftung
 function measPropsHTML(a, p) {
-  const g = geom(p), G = g && measGeo(a, g), side = a.side === 'b' ? 1 : 0, t = a.t ?? T_DEF[a.type], ell = a.type === 'mell';
+  const g = geom(p), G = g && measGeo(a, g), side = a.side === 'b' ? 1 : 0, t = a.t ?? T_DEF[a.type], ell = a.type === 'mell', ang = a.type === 'mang';
   const sides = ell ? ['außen', 'innen'] : G && !G.horiz ? ['links', 'rechts'] : ['oben', 'unten'];
-  return `<div class="row"><span>Messwert</span><b>${esc(measText(a, p, svOf(a, p)).replace('\n', ' · '))}</b></div>
-    ${(ST.imgs[p.img] || {}).mpp ? '' : '<p class="hint">Bild nicht kalibriert – Werte in Pixeln.</p>'}
+  const rng = ell ? [0, 1, 'Lage rundherum'] : ang ? [-0.25, 1.25, 'Lage am Bogen'] : [-0.5, 1.5, 'Lage entlang'];
+  return `<div class="row"><span>Messwert</span><b>${esc(measText(a, p, svOf(a, p)).replace(/\n/g, ' · '))}</b></div>
+    ${ang || (ST.imgs[p.img] || {}).mpp ? '' : '<p class="hint">Bild nicht kalibriert – Werte in Pixeln.</p>'}
     <div class="row"><span>Text</span><input data-b="an:text" value="${esc(a.text || '')}" placeholder="Messwert" title="Eigener Text statt des Messwerts; {} setzt den Messwert ein, z. B. d = {}" style="width:130px"></div>
-    <div class="row"><span>Seite</span><span class="seg">${sides.map((l, i) => `<button class="mini${side === i ? ' on' : ''}" data-act="aside" data-v="${i ? 'b' : 'a'}">${l}</button>`).join('')}</span>${ell && Math.abs((a.r ?? 1) - 1) > 1e-3 ? '<button class="mini" data-act="acirc" title="Nebenachse gleich der Hauptachse">◯ Kreis</button>' : ''}</div>
-    <div class="row"><span>${ell ? 'Lage rundherum' : 'Lage entlang'}</span><input type="range" min="${ell ? 0 : -0.5}" max="${ell ? 1 : 1.5}" step="0.01" data-b="an:t" value="${t}" style="flex:1.4"></div>
+    ${ang ? '' : `<div class="row"><span>Seite</span><span class="seg">${sides.map((l, i) => `<button class="mini${side === i ? ' on' : ''}" data-act="aside" data-v="${i ? 'b' : 'a'}">${l}</button>`).join('')}</span>${ell && Math.abs((a.r ?? 1) - 1) > 1e-3 ? '<button class="mini" data-act="acirc" title="Nebenachse gleich der Hauptachse">◯ Kreis</button>' : ''}</div>`}
+    <div class="row"><span>${rng[2]}</span><input type="range" min="${rng[0]}" max="${rng[1]}" step="0.01" data-b="an:t" value="${t}" style="flex:1.4"></div>
     <p class="hint">Text: leer = Messwert; {} setzt ihn ein, z. B. „d = {}“.</p>`;
 }
 // Bildanpassung (Helligkeit, Kontrast, Gamma) und Zuschnitt – gleich für Grundbild (scope p/img) und Ebene (ly/limg)
@@ -2828,20 +2918,21 @@ function layersHTML(p, d, im) {
   if (REG && REG.lid === sl.id) {
     h += `<div class="card" style="border-color:var(--accent)"><b>⌖ Passpunkte</b>
       <p class="hint">${esc(regHint())}</p>
-      <div class="hint">${REG.pairs.length} ${REG.pairs.length === 1 ? 'Paar' : 'Paare'}${REG.rms != null ? ` · Restfehler ${String(r2(REG.rms)).replace('.', ',')} px${m0 ? ' ≈ ' + fmtSI(REG.rms * m0, 'm') : ''}` : ' · ab 2 Paaren wird die Ebene eingepasst, 3 und mehr gleichen Klickungenauigkeiten aus'}</div>
+      <div class="hint">${REG.pairs.length} ${REG.pairs.length === 1 ? 'Paar' : 'Paare'}${REG.rms != null ? ` · Restfehler ${String(r2(REG.rms)).replace('.', ',')} px${m0 ? ' ≈ ' + fmtCal(REG.rms * m0, dimOf(p.img)) : ''}` : ' · ab 2 Paaren wird die Ebene eingepasst, 3 und mehr gleichen Klickungenauigkeiten aus'}</div>
       ${p.layers.length > 1 ? `<div class="row"><label title="Die anderen Ebenen werden beim Fertigstellen genauso verschoben, gedreht und skaliert wie diese – z. B. alle Element-Maps einer Messung"><input type="checkbox" data-regall${REG.all ? ' checked' : ''}> dieselbe Korrektur auf die ${p.layers.length - 1} anderen ${p.layers.length === 2 ? 'Ebene' : 'Ebenen'} anwenden</label></div>` : ''}
       <div class="btns"><button data-act="regundo">Letzten Punkt zurück</button><button data-act="regok" class="primary">Fertig</button><button data-act="regcancel">Abbrechen</button></div></div>`;
   } else {
     h += `<div class="btns"><button data-act="lreg" title="Dasselbe Merkmal abwechselnd im Grundbild und in der Ebene anklicken – die App rechnet Lage, Maßstab und Drehung aus">⌖ Passpunkte setzen</button>
       <button data-act="lfit" title="Ebene mittig und so groß wie möglich in die sichtbare Fläche des Grundbilds setzen, ohne Verzerrung (bei gleichem Seitenverhältnis deckungsgleich)">Einpassen</button>
-      ${m0 && m1 ? '<button data-act="lcal" title="Maßstab aus den Kalibrierungen beider Bilder, Lage und Drehung bleiben">Gleicher Maßstab</button>' : ''}
+      ${m0 && m1 && dimOf(p.img) === dimOf(sl.img) ? '<button data-act="lcal" title="Maßstab aus den Kalibrierungen beider Bilder, Lage und Drehung bleiben">Gleicher Maßstab</button>' : ''}
       <button data-act="lbase" title="Diese Ebene wird das Grundbild (unten); das bisherige Grundbild wird eine Ebene">Als Grundbild</button></div>
       <p class="hint">Mit gewählter Ebene wirkt das Werkzeug „🖼 Bild“ nur auf sie: ziehen = verschieben, Ecken = skalieren (Shift = frei), runder Griff = drehen (Shift = 15°), Mausrad = skalieren, Pfeiltasten = verschieben.</p>`;
   }
   h += adjHTML('ly', sl.adj) + (iml ? cropHTML('limg', dl, iml) : '') + '</div>';
   return h;
 }
-const mppUnit = m => { let u = SB_UNITS[0]; for (const x of SB_UNITS) if (m >= x[1] * 0.9999) u = x; return u; };
+// Einheit, in der die Pixelgröße eines Bilds angezeigt wird (unkalibriert: Standardeinheit seiner Dimension)
+const mppUnit = d => d.mpp ? autoUnit(d.mpp, unitsOf(d.dim)) : defUnit(d.dim);
 function bindProps(box, p) {
   const obj = scope => scopeObj(p, scope);
   // Stilfelder: Eingabe = eigener Wert dieses Elements; Markierung sofort nachführen (ohne neu aufzubauen, sonst springt der Fokus)
@@ -2908,7 +2999,10 @@ function bindProps(box, p) {
     });
   }
   const mv = box.querySelector('#mppVal'), mu = box.querySelector('#mppUnit');
-  if (mv) { const f = () => { const v = parseFloat(mv.value); const d = ST.imgs[p.img]; d.mpp = v > 0 ? v * SB_UNITS.find(x => x[0] === mu.value)[1] : null; d.mppSrc = 'eingegeben'; commitSoon(); render(); }; mv.oninput = f; mu.onchange = f; }
+  if (mv) {
+    const f = () => { const v = parseFloat(mv.value); const d = ST.imgs[p.img]; d.mpp = v > 0 ? v * unitFind(mu.value)[1] : null; d.mppSrc = 'eingegeben'; setDim(d, unitDim(mu.value)); commitSoon(); render(); };
+    mv.oninput = f; mu.onchange = () => { f(); buildProps(); };   // Dimension kann wechseln: Einheiten des Balkens neu anbieten
+  }
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = ev => propAction(b.dataset.act, p, b, ev));
 }
 async function propAction(a, p, b, ev) {
@@ -2963,8 +3057,8 @@ async function propAction(a, p, b, ev) {
       p.texts.push({ id: uid(), corner: 'ur', align: 'right', text: t || im.meta.items.map(x => x[1]).join(' · ') }); break;
     }
     case 'calib': setMode('scale'); toast('Im Bild entlang des vorhandenen Maßstabs ziehen'); return;
-    case 'mppAll': for (const k of Object.keys(ST.imgs)) { ST.imgs[k].mpp = d.mpp; ST.imgs[k].mppSrc = 'übertragen'; } toast('Kalibrierung auf alle Bilder übertragen'); break;
-    case 'mpp0': d.mpp = null; d.mppSrc = ''; break;
+    case 'mppAll': for (const k of Object.keys(ST.imgs)) { ST.imgs[k].mpp = d.mpp; ST.imgs[k].mppSrc = 'übertragen'; setDim(ST.imgs[k], d.dim); } toast('Kalibrierung auf alle Bilder übertragen'); break;
+    case 'mpp0': d.mpp = null; d.mppSrc = ''; delete d.dim; break;
     case 'tadd': p.texts.push({ id: uid(), corner: p.texts.length ? 'll' : 'ur', align: 'left', text: '' }); break;
     case 'talign': p.texts[i].align = b.dataset.v; break;
     case 'tdel': p.texts.splice(i, 1); break;
