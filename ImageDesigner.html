@@ -303,13 +303,12 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <button data-at="arrow" title="Pfeil">➝</button>
       <button data-at="darrow" title="Doppelpfeil: Spitzen an beiden Enden">⟷</button>
       <button data-at="line" title="Linie">／</button>
-      <button data-at="rect" title="Rechteck">▭</button>
-      <button data-at="ellipse" title="Ellipse">◯</button>
+      <button data-at="rect" title="Rechteck (Shift = vom Mittelpunkt aus, Strg = Quadrat)">▭</button>
+      <button data-at="ellipse" title="Ellipse (Shift = vom Mittelpunkt aus, Strg = Kreis)">◯</button>
       <button data-at="text" title="Text">T</button>
       <button data-at="mline" title="Strecke messen: Pfeil ziehen, die Länge steht daneben (Shift = 45°-Schritte)">📏</button>
-      <button data-at="mell" title="Pore messen: über den Durchmesser ziehen = Kreis; an den seitlichen Griffen zur Ellipse formen">⌀</button>
-      <button data-at="mang" title="Winkel messen: vom Scheitel den ersten Schenkel ziehen, dann den zweiten mit einem Klick setzen (Shift = 15°-Schritte)">∠</button>
-    </span>
+      <button data-at="mell" title="Pore messen: über den Durchmesser ziehen = Kreis (Shift = vom Mittelpunkt aus, Strg = 45°-Schritte); an den seitlichen Griffen zur Ellipse formen">⌀</button>
+      <button data-at="mang" title="Winkel messen: vom Scheitel den ersten Schenkel ziehen, dann den zweiten mit einem Klick setzen (Shift = 15°-Schritte)">∠</button>    </span>
     <span class="seg" id="ptools" hidden title="Was beim Ziehen an den Griffen eines Platzhalters mit dem Bild passiert – Strg beim Ziehen kehrt es um">
       <button data-pm="scale" title="Griffe: das Bild (samt Ebenen) skaliert mit dem Platzhalter">⇲ Bild skaliert mit</button>
       <button data-pm="crop" title="Griffe: das Bild bleibt stehen, der Platzhalter schneidet zu (Strg beim Ziehen kehrt um)">✂ Zuschneiden</button>
@@ -357,7 +356,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <tr><td>▣ Platzhalter <kbd>V</kbd></td><td>Platzhalter verschieben und an den Griffen skalieren; das Bild skaliert mit. <b>Zuschneiden</b>: Umschalter „✂ Zuschneiden“ oder <kbd>Strg</kbd> beim Ziehen eines Griffs – das Bild bleibt stehen, der Platzhalter schneidet ab. Shift/Strg + Klick wählt mehrere. Bei Layout „Frei“: auf leerer Fläche neue Platzhalter aufziehen. Insets in eine andere Ecke ziehen.</td></tr>
       <tr><td>🖼 Bild <kbd>B</kbd></td><td>Bild im Platzhalter verschieben, an den Ecken oder mit dem Mausrad zoomen; der Platzhalter bleibt und schneidet ab. Ist rechts eine <b>Ebene</b> gewählt, wirkt es nur auf sie: ziehen, Ecken = skalieren, runder Griff = drehen.</td></tr>
       <tr><td>⟷ Maßstab <kbd>M</kbd></td><td>Entlang eines vorhandenen Maßstabs im Bild ziehen und die Länge eingeben (Kalibrieren).</td></tr>
-      <tr><td>✎ Annotation <kbd>A</kbd></td><td>Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text einzeichnen (Shift = gerade/rund); ↖ wählt und verschiebt. Die gewählte Annotation an ihren Griffen umformen: Enden bzw. Ecken und Kanten.<br>Messen (Bild kalibriert): 📏 Strecke mit Länge, ⌀ Pore – über den Durchmesser ziehen, seitliche Griffe formen die Ellipse (Shift = Kreis), ∠ Winkel – vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen (Shift = 15°-Schritte). Bei reziprok kalibrierten Bildern (FFT, Pixelgröße in nm⁻¹) zeigen Strecke (Mitte → Reflex) und Kreis (Reflex ↔ Reflex) zusätzlich den Netzebenenabstand d. Die Beschriftung lässt sich entlang der Linie bzw. um die Pore oder am Winkelbogen ziehen; über die Linie hinweg wechselt sie die Seite (Shift = Raster).</td></tr>
+      <tr><td>✎ Annotation <kbd>A</kbd></td><td>Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text einzeichnen (Linien: Shift = 45°-Schritte; Rechteck/Ellipse wie in Inkscape: Shift = vom Mittelpunkt aus, Strg = Quadrat/Kreis); ↖ wählt und verschiebt. Die gewählte Annotation an ihren Griffen umformen: Enden bzw. Ecken und Kanten.<br>Messen (Bild kalibriert): 📏 Strecke mit Länge, ⌀ Pore – über den Durchmesser ziehen (Shift = vom Mittelpunkt aus, Strg = 45°-Schritte), seitliche Griffe formen die Ellipse (Shift = Kreis), ∠ Winkel – vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen (Shift = 15°-Schritte). Bei reziprok kalibrierten Bildern (FFT, Pixelgröße in nm⁻¹) zeigen Strecke (Mitte → Reflex) und Kreis (Reflex ↔ Reflex) zusätzlich den Netzebenenabstand d. Die Beschriftung lässt sich entlang der Linie bzw. um die Pore oder am Winkelbogen ziehen; über die Linie hinweg wechselt sie die Seite (Shift = Raster).</td></tr>
       <tr><td>⧉ Inset <kbd>I</kbd></td><td>Im Bild einen Ausschnitt aufziehen – er erscheint vergrößert in einer Ecke, auf Wunsch mit Markierung und Verbindungslinien.</td></tr>
     </table>
     <h3>Ebenen (z. B. EDX-Maps über einer REM-Aufnahme)</h3>
@@ -1749,7 +1748,7 @@ function status(r) {
     if (un.length) notes.push('gleiche Vergrößerung: nicht kalibriert ' + un.join(', '));
   }
   let hint = { layout: 'Platzhalter ziehen/skalieren (Bild skaliert mit) · Doppelklick: Bild bearbeiten', image: 'Bild verschieben · Ecken ziehen oder Mausrad = Bild skalieren, der Platzhalter bleibt als Maske',
-    scale: 'Entlang des Maßstabs im Bild ziehen (waagerecht; Alt = frei), dann Länge eingeben', annot: 'Ziehen zum Zeichnen · Text: klicken · ↖ zum Auswählen/Verschieben · Entf löscht',
+    scale: 'Entlang des Maßstabs im Bild ziehen (waagerecht; Alt = frei), dann Länge eingeben', annot: 'Ziehen zum Zeichnen (Rechteck/Ellipse/Pore: Shift = vom Mittelpunkt, Strg = Quadrat/Kreis) · Text: klicken · ↖ zum Auswählen/Verschieben · Entf löscht',
     inset: 'Ausschnitt im Bild aufziehen → vergrößertes Inset · Rahmen verschieben', reg: regHint() }[mode];
   const sl = mode === 'image' && layerById(selP(), selLayer);
   if (mode === 'layout' && !drag) hint += cropMode ? ' · Griffe schneiden zu, das Bild bleibt (Strg = Bild skaliert mit)' : ' · Strg an den Griffen = zuschneiden';
@@ -1968,8 +1967,7 @@ function setMode(m) {
   cv.style.cursor = modeCursor();
   render();
 }
-function setAtool(t) { atool = t; $$('#atools button').forEach(b => b.classList.toggle('on', b.dataset.at === t)); }
-// Griffe des Platzhalters: Bild skaliert mit (Standard) oder Zuschneiden (Bild bleibt stehen); Strg beim Ziehen kehrt um.
+function setAtool(t) { atool = t; $$('#atools button[data-at]').forEach(b => b.classList.toggle('on', b.dataset.at === t)); }// Griffe des Platzhalters: Bild skaliert mit (Standard) oder Zuschneiden (Bild bleibt stehen); Strg beim Ziehen kehrt um.
 // Eine Arbeitsweise, kein Inhalt – daher im Browser gemerkt, nicht im Projekt.
 let cropMode = false;
 try { cropMode = localStorage.getItem(STORE + '.crop') === '1'; } catch { }
@@ -1980,7 +1978,7 @@ function setCropMode(on) {
 $$('#ptools button').forEach(b => b.onclick = () => setCropMode(b.dataset.pm === 'crop'));
 setCropMode(cropMode);
 $$('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-$$('#atools button').forEach(b => b.onclick = () => setAtool(b.dataset.at));
+$$('#atools button[data-at]').forEach(b => b.onclick = () => setAtool(b.dataset.at));
 function select(id, item = null) {
   const ch = sel !== id; sel = id; selItem = item; msel = new Set(id ? [id] : []);
   if (ch) { selLayer = null; if (REG) setMode('image'); buildProps(); } else refreshItemProps();
@@ -2239,11 +2237,17 @@ cv.addEventListener('pointermove', e => {
     }
     case 'measure': d.b = e.altKey ? pt : { x: pt.x, y: d.a.y }; break;
     case 'acreate': {
+      // Formen (Rechteck, Ellipse, Pore) wie in Inkscape: Shift = vom Mittelpunkt aus, Strg = Quadrat/Kreis (Pore: 45°-Schritte).
+      // Pfeile, Linien, Strecke, Winkel: Shift = 45°-Schritte
+      const shape = d.a.type === 'rect' || d.a.type === 'ellipse' || d.a.type === 'mell', ctrl = e.ctrlKey || e.metaKey;
+      const snap45 = () => { const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(dx, dy); return { x: d.pt0.x + Math.cos(ang) * L, y: d.pt0.y + Math.sin(ang) * L }; };
       let q = pt;
-      if (e.shiftKey) {
-        if (d.a.type === 'rect' || d.a.type === 'ellipse') { const s = Math.max(Math.abs(dx), Math.abs(dy)); q = { x: d.pt0.x + Math.sign(dx) * s, y: d.pt0.y + Math.sign(dy) * s }; }
-        else { const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, L = Math.hypot(dx, dy); q = { x: d.pt0.x + Math.cos(ang) * L, y: d.pt0.y + Math.sin(ang) * L }; }
-      }
+      if (shape && ctrl) {
+        if (d.a.type === 'mell') q = snap45();
+        else { const s = Math.max(Math.abs(dx), Math.abs(dy)); q = { x: d.pt0.x + Math.sign(dx) * s, y: d.pt0.y + Math.sign(dy) * s }; }
+      } else if (!shape && e.shiftKey) q = snap45();
+      // vom Mittelpunkt: der Startpunkt ist die Mitte, die gegenüberliegende Ecke bzw. das andere Ende wird gespiegelt
+      d.a.p[0] = shape && e.shiftKey ? d.g.toImg(2 * d.pt0.x - q.x, 2 * d.pt0.y - q.y) : d.g.toImg(d.pt0.x, d.pt0.y);
       d.a.p[1] = d.g.toImg(q.x, q.y);
       if (d.a.type === 'mang') d.a.p[2] = d.a.p[1].slice();   // zweiter Schenkel folgt nach dem Loslassen
       break;
@@ -2846,7 +2850,7 @@ function buildProps() {
     if (a) h += `<div class="card"><div class="row"><b>${ANAME[a.type]}</b><span style="flex:1"></span><button class="mini" data-act="adel">✕</button></div>` +
       (a.type === 'text' ? `<textarea data-b="an:text">${esc(a.text)}</textarea>` : '') +
       (a.type === 'arrow' || a.type === 'darrow' ? `<div class="row"><span>Spitzen</span><span class="seg">${[['arrow', '➝ am Ende'], ['darrow', '⟷ an beiden Enden']].map(([t, l]) => `<button class="mini${a.type === t ? ' on' : ''}" data-act="atype" data-v="${t}">${l}</button>`).join('')}</span></div>` : '') + (isMeas(a) ? measPropsHTML(a, p) : '') + styBlock('an', ['an'], a, p) + '</div>';
-    h += `<p class="hint">Werkzeug „✎ Annotation“ (A) wählen: Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text. Shift = gerade/rund. Annotationen hängen am Bild und wandern beim Verschieben mit. Eine ausgewählte Annotation lässt sich an ihren Griffen umformen: Pfeil, Doppelpfeil und Linie an den Enden (Shift = 45°-Schritte), Rechteck und Ellipse an Ecken und Kanten (Shift = Seitenverhältnis halten). Messen: 📏 Strecke, ⌀ Pore (über den Durchmesser ziehen; seitliche Griffe = Ellipse, Shift = Kreis), ∠ Winkel (vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen; Shift = 15°-Schritte, Esc = abbrechen); die Beschriftung im Bild entlang ziehen, über die Linie hinweg wechselt die Seite.</p>`;
+    h += `<p class="hint">Werkzeug „✎ Annotation“ (A) wählen: Pfeil, Doppelpfeil, Linie, Rechteck, Ellipse oder Text. Linien: Shift = 45°-Schritte; Rechteck, Ellipse und Pore: Shift = vom Mittelpunkt aus, Strg = Quadrat/Kreis. Annotationen hängen am Bild und wandern beim Verschieben mit. Eine ausgewählte Annotation lässt sich an ihren Griffen umformen: Pfeil, Doppelpfeil und Linie an den Enden (Shift = 45°-Schritte), Rechteck und Ellipse an Ecken und Kanten (Shift = Seitenverhältnis halten). Messen: 📏 Strecke, ⌀ Pore (über den Durchmesser ziehen, Shift = vom Mittelpunkt aus; seitliche Griffe = Ellipse, Shift = Kreis), ∠ Winkel (vom Scheitel den ersten Schenkel ziehen, den zweiten mit einem Klick setzen; Shift = 15°-Schritte, Esc = abbrechen); die Beschriftung im Bild entlang ziehen, über die Linie hinweg wechselt die Seite.</p>`;
   }
   h += `<div class="btns" style="margin-top:10px"><button data-act="dup">Duplizieren</button><button data-act="pdel">Platzhalter entfernen</button></div>`;
   box.innerHTML = h;
