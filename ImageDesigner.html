@@ -1262,11 +1262,13 @@ const MDEC = { s3: 'automatisch (3 gültige Ziffern)', d0: '0', d1: '1', d2: '2'
 const fmtNum = (x, dec) => (dec && dec[0] === 'd' ? x.toFixed(+dec.slice(1)) : String(+x.toPrecision(3))).replace('.', ',');
 // Messwert in der Kalibrierung des Grundbilds; ohne Kalibrierung in Pixeln.
 // Reziprok kalibriert (FFT): zusätzlich Netzebenenabstand d. Strecke = Mitte → Reflex: d = 1/g; Kreis = Reflex ↔ Reflex: d = 2/Ø
-function measText(a, p, v) {
+// Liefert die Teile für eigenen Text: all = Messwert wie angezeigt ({}), l = Länge bzw. Durchmesser ({l}; im FFT g),
+// d = Netzebenenabstand ({d}), a = Fläche ({a}) – jeweils mit Einheit; nicht vorhandene Teile fehlen
+function measParts(a, p, v) {
   if (a.type === 'mang') {   // automatisch: eine Nachkommastelle
     const A = a.p[0], q = (i) => a.p[i] || a.p[1], d = v('anMDec');
-    const x = Math.abs(normAng(Math.atan2(q(2)[1] - A[1], q(2)[0] - A[0]) - Math.atan2(q(1)[1] - A[1], q(1)[0] - A[0]))) * 180 / Math.PI;
-    return `${fmtNum(x, d && d[0] === 'd' ? d : 'd1')}°`;
+    const x = Math.abs(normAng(Math.atan2(q(2)[1] - A[1], q(2)[0] - A[0]) - Math.atan2(q(1)[1] - A[1], q(1)[0] - A[0]))) * 180 / Math.PI, t = `${fmtNum(x, d && d[0] === 'd' ? d : 'd1')}°`;
+    return { all: t, l: t };
   }
   const d = p.img && ST.imgs[p.img], mpp = d && d.mpp, dec = v('anMDec'), A = a.p[0], B = a.p[1] || a.p[0];
   const L1 = Math.hypot(B[0] - A[0], B[1] - A[1]), L2 = a.type === 'mell' ? L1 * (a.r ?? 1) : 0;
@@ -1276,20 +1278,30 @@ function measText(a, p, v) {
   const k = (mpp || 1) / u[1], sq = inv ? u[0].replace('⁻¹', '⁻²') : u[0] + '²';
   // Netzebenenabstände zu reziproken Abständen (in Bildpixeln), in einer gemeinsamen Längeneinheit
   const dSp = (...gs) => {
-    if (gs.some(x => !(x > 0))) return 'd = –';
+    if (gs.some(x => !(x > 0))) return '–';
     const ds = gs.map(x => 1 / (x * mpp)), du = SB_UNITS.find(x => x[0] === want) || autoUnit(Math.max(...ds), SB_UNITS);
-    return `d = ${ds.map(x => fmtNum(x / du[1], dec)).join(' / ')} ${du[0]}`;
+    return `${ds.map(x => fmtNum(x / du[1], dec)).join(' / ')} ${du[0]}`;
   };
-  const withD = (gTxt, ...gs) => { if (!inv) return gTxt; const m = v('anMInv'); return m === 'g' ? gTxt : m === 'd' ? dSp(...gs) : gTxt + '\n' + dSp(...gs); };
-  if (a.type === 'mline') return withD(`${fmtNum(L1 * k, dec)} ${u[0]}`, L1);
+  const withD = (gTxt, dv) => { if (!inv) return gTxt; const m = v('anMInv'); return m === 'g' ? gTxt : m === 'd' ? 'd = ' + dv : gTxt + '\nd = ' + dv; };
+  if (a.type === 'mline') {
+    const l = `${fmtNum(L1 * k, dec)} ${u[0]}`, dv = inv ? dSp(L1) : null;
+    return { all: withD(l, dv), l, ...(inv ? { d: dv } : {}) };
+  }
   const circ = Math.abs((a.r ?? 1) - 1) < 1e-3;
-  const dTxt = circ ? withD(`Ø ${fmtNum(L1 * k, dec)} ${u[0]}`, L1 / 2) : withD(`${fmtNum(Math.max(L1, L2) * k, dec)} × ${fmtNum(Math.min(L1, L2) * k, dec)} ${u[0]}`, Math.max(L1, L2) / 2, Math.min(L1, L2) / 2);
-  const aTxt = `A = ${fmtNum(Math.PI / 4 * L1 * L2 * k * k, dec)} ${sq}`, w = v('anMVal');
-  return w === 'area' ? aTxt : w === 'both' ? dTxt + '\n' + aTxt : dTxt;
+  const l = circ ? `${fmtNum(L1 * k, dec)} ${u[0]}` : `${fmtNum(Math.max(L1, L2) * k, dec)} × ${fmtNum(Math.min(L1, L2) * k, dec)} ${u[0]}`;
+  const dv = inv ? (circ ? dSp(L1 / 2) : dSp(Math.max(L1, L2) / 2, Math.min(L1, L2) / 2)) : null;
+  const dTxt = withD(circ ? 'Ø ' + l : l, dv), ar = `${fmtNum(Math.PI / 4 * L1 * L2 * k * k, dec)} ${sq}`, aTxt = 'A = ' + ar, w = v('anMVal');
+  return { all: w === 'area' ? aTxt : w === 'both' ? dTxt + '\n' + aTxt : dTxt, l, a: ar, ...(inv ? { d: dv } : {}) };
 }
+const measText = (a, p, v) => measParts(a, p, v).all;
 // Messung auf einem reziprok kalibrierten Bild?
 const measInv = a => { if (!isMeas(a) || a.type === 'mang') return false; const p = ST.panels.find(q => q.annots.includes(a)), d = p && p.img && ST.imgs[p.img]; return !!(d && d.mpp && d.dim === 'inv'); };
-const measLabelText = (a, p, v) => { const m = measText(a, p, v); return a.text && a.text.trim() ? a.text.replace(/\{\}/g, m) : m; };
+// Eigener Text: {} = Messwert wie angezeigt, {l} Länge/Durchmesser, {d} Netzebenenabstand, {a} Fläche (Groß/klein egal)
+const measLabelText = (a, p, v) => {
+  if (!(a.text && a.text.trim())) return measText(a, p, v);
+  const m = measParts(a, p, v);
+  return a.text.replace(/\{([lda]?)\}/gi, (_, k) => { k = k.toLowerCase(); return k ? (m[k] ?? '–') : m.all; });
+};
 // Lage in Figurpixeln. Strecke: n zeigt zur Seite 'a' – oben bei eher waagerechten, links bei eher senkrechten Linien,
 // unabhängig von der Zeichenrichtung. Ellipse: Mitte C, Halbachsen ra (entlang u) und rb (entlang n), Drehung ang.
 function measGeo(a, g) {
@@ -2863,10 +2875,10 @@ function measPropsHTML(a, p) {
   const rng = ell ? [0, 1, 'Lage rundherum'] : ang ? [-0.25, 1.25, 'Lage am Bogen'] : [-0.5, 1.5, 'Lage entlang'];
   return `<div class="row"><span>Messwert</span><b>${esc(measText(a, p, svOf(a, p)).replace(/\n/g, ' · '))}</b></div>
     ${ang || (ST.imgs[p.img] || {}).mpp ? '' : '<p class="hint">Bild nicht kalibriert – Werte in Pixeln.</p>'}
-    <div class="row"><span>Text</span><input data-b="an:text" value="${esc(a.text || '')}" placeholder="Messwert" title="Eigener Text statt des Messwerts; {} setzt den Messwert ein, z. B. d = {}" style="width:130px"></div>
+    <div class="row"><span>Text</span><input data-b="an:text" value="${esc(a.text || '')}" placeholder="Messwert" title="Eigener Text statt des Messwerts: {} = Messwert wie angezeigt, {l} = Länge/Durchmesser, {d} = Netzebenenabstand (FFT), {a} = Fläche" style="width:130px"></div>
     ${ang ? '' : `<div class="row"><span>Seite</span><span class="seg">${sides.map((l, i) => `<button class="mini${side === i ? ' on' : ''}" data-act="aside" data-v="${i ? 'b' : 'a'}">${l}</button>`).join('')}</span>${ell && Math.abs((a.r ?? 1) - 1) > 1e-3 ? '<button class="mini" data-act="acirc" title="Nebenachse gleich der Hauptachse">◯ Kreis</button>' : ''}</div>`}
     <div class="row"><span>${rng[2]}</span><input type="range" min="${rng[0]}" max="${rng[1]}" step="0.01" data-b="an:t" value="${t}" style="flex:1.4"></div>
-    <p class="hint">Text: leer = Messwert; {} setzt ihn ein, z. B. „d = {}“.</p>`;
+    <p class="hint">Text: leer = Messwert. Platzhalter: {} = Messwert wie angezeigt${ang ? '' : `, {l} = ${a.type === 'mell' ? 'Durchmesser' : 'Länge'}${measInv(a) ? ' (g)' : ''}${measInv(a) ? ', {d} = Netzebenenabstand' : ''}${a.type === 'mell' ? ', {a} = Fläche' : ''}`} – z. B. „${measInv(a) ? 'd = {d}' : a.type === 'mell' ? 'Ø {l}' : 'L = {l}'}“.</p>`;
 }
 // Bildanpassung (Helligkeit, Kontrast, Gamma) und Zuschnitt – gleich für Grundbild (scope p/img) und Ebene (ly/limg)
 function adjHTML(sc, a, extra) {
