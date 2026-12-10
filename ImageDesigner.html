@@ -216,7 +216,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
     <div class="row"><span>Dateiname</span><input data-k="fileName" style="width:150px"></div>
     <div class="row" title="„Ganze Seite“ exportiert das gewählte Seitenformat (Layout → Seite) mit der Abbildung an ihrer Stelle"><span>Exportieren</span><select data-k="exportArea"><option value="figure">nur die Abbildung</option><option value="page">ganze Seite mit Abbildung</option></select></div>
     <div class="btns"><button id="btnPng" class="primary">PNG</button><button id="btnTif">TIFF (LZW)</button><button id="btnJpg">JPG</button><button id="btnSvg">SVG</button><button id="btnPdf">PDF (Drucken)</button><button id="btnWord">Für Word kopieren</button></div>
-    <p class="hint">PNG, TIFF und JPG enthalten die dpi-Angabe; in Word mit 100 % eingefügt hat die Abbildung genau die eingestellte Größe. SVG bettet Fotos als Bilder ein; eingefügte SVGs, Text und Maßstab bleiben Vektoren (außer das SVG wurde gedreht oder in Helligkeit/Kontrast geändert).</p>
+    <p class="hint">PNG, TIFF, JPG und SVG fragen nach Ordner und Dateinamen (Edge/Chrome; der zuletzt gewählte Ordner wird vorgeschlagen, andere Browser laden die Datei herunter). PNG, TIFF und JPG enthalten die dpi-Angabe; in Word mit 100 % eingefügt hat die Abbildung genau die eingestellte Größe. SVG bettet Fotos als Bilder ein; eingefügte SVGs, Text und Maßstab bleiben Vektoren (außer das SVG wurde gedreht oder in Helligkeit/Kontrast geändert).</p>
   </details>
 
   <details>
@@ -3378,10 +3378,25 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
 const busy = async (msg, fn) => { $('#status').textContent = msg; await new Promise(r => setTimeout(r, 20)); try { await fn(); } catch (err) { console.error(err); toast('Export fehlgeschlagen: ' + (err.message || err)); } finally { render(); } };
-const savePng = () => busy('PNG wird erzeugt …', async () => download(await pngBlob(), safeName() + '.png'));
-const saveJpg = () => busy('JPG wird erzeugt …', async () => download(await jpgBlob(), safeName() + '.jpg'));
-const saveTif = () => busy('TIFF wird erzeugt …', async () => download(tiffBlob(), safeName() + '.tif'));
-const saveSvg = () => busy('SVG wird erzeugt …', async () => download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + (await buildSVG()).svg], { type: 'image/svg+xml' }), safeName() + '.svg'));
+// Export mit „Speichern unter“ (Edge/Chrome): erst Ordner und Namen wählen – das braucht den Klick –, dann erzeugen.
+// Der Dialog merkt sich den zuletzt gewählten Ordner. Andere Browser laden die Datei herunter.
+async function saveExport(msg, ext, desc, mime, make) {
+  const name = safeName() + ext;
+  let h = null;
+  if (canSaveFS()) {
+    try { h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }], id: 'bildtafelExport' }); }
+    catch (err) { if (err.name === 'AbortError') return; console.error(err); }   // anderer Fehler: wie bisher herunterladen
+  }
+  await busy(msg, async () => {
+    const blob = await make();
+    if (h) { const w = await h.createWritable(); await w.write(blob); await w.close(); toast(`Gespeichert: ${h.name}`); }
+    else download(blob, name);
+  });
+}
+const savePng = () => saveExport('PNG wird erzeugt …', '.png', 'PNG-Bild', 'image/png', pngBlob);
+const saveJpg = () => saveExport('JPG wird erzeugt …', '.jpg', 'JPG-Bild', 'image/jpeg', jpgBlob);
+const saveTif = () => saveExport('TIFF wird erzeugt …', '.tif', 'TIFF-Bild', 'image/tiff', tiffBlob);
+const saveSvg = () => saveExport('SVG wird erzeugt …', '.svg', 'SVG-Grafik', 'image/svg+xml', async () => new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + (await buildSVG()).svg], { type: 'image/svg+xml' }));
 async function copyForWord() {
   try {
     const png = pngBlob(), r = exportOps();
