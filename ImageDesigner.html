@@ -182,7 +182,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
     <div class="sub">Platzhalter <span id="layoutMode" style="text-transform:none;font-weight:400"></span></div>
     <div id="plist"></div>
     <div class="btns"><button id="btnAdd">+ Platzhalter</button><button id="btnOpen">Bilder öffnen…</button><button id="btnRelayout" title="Positionen wieder automatisch (Smart) anordnen">Neu anordnen</button><button id="btnFitFig" title="Breite und Höhe der Abbildung so setzen, dass alle Platzhalter (mit Außenrand) hineinpassen">Abbildung an Platzhalter anpassen</button></div>
-    <div class="btns"><button id="btnCopyPanels" title="Gewählte Platzhalter samt Bildern, Ebenen, Annotationen und Stil in die Zwischenablage (Strg+C) – im selben oder einem anderen Projekt mit Strg+V einfügen">Platzhalter kopieren</button><button id="btnExpPanels" title="Gewählte Platzhalter samt Originalbildern als Datei (.platzhalter.json) speichern">Exportieren…</button><button id="btnImpPanels" title="Exportierte Platzhalter zum Projekt hinzufügen (auch per Drag &amp; Drop auf die Fläche)">Importieren…</button><input type="file" id="panelsFile" accept=".json" hidden></div>
+    <div class="btns"><button id="btnImpPanels" title="Exportierte Platzhalter (.platzhalter.json) zum Projekt hinzufügen – auch per Drag &amp; Drop auf die Fläche. Kopieren und Exportieren: unter „Export“">Platzhalter importieren…</button><input type="file" id="panelsFile" accept=".json" hidden></div>
     <input type="file" id="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.svg,.bmp,.gif,.webp,image/*,.json" multiple hidden>
     <p class="hint">Bei „Frei“: auf leerer Fläche Rahmen aufziehen oder Bilder dorthin ziehen, zum Schluss „Abbildung an Platzhalter anpassen“. Bilder (PNG, JPG, TIFF) und Diagramme (SVG/PNG aus dem Diagramm-Designer) auf einen Platzhalter ziehen, mit Strg+V einfügen oder mehrere auf einmal auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt, fehlende ergänzt. Reihenfolge mit ⠿ ziehen.</p>
     <div class="sub">Ausrichten &amp; Verteilen</div>
@@ -214,8 +214,9 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
     <summary>Export</summary>
     <div class="row"><span>Export-Auflösung</span><select data-k="dpi" data-num="1"><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="1200">1200 dpi</option></select></div>
     <div class="row"><span>Dateiname</span><input data-k="fileName" style="width:150px" title="Name für Exporte. Leer oder „abbildung“: Name der Projektdatei"></div>
-    <div class="row" title="„Ganze Seite“ exportiert das gewählte Seitenformat (Layout → Seite) mit der Abbildung an ihrer Stelle"><span>Exportieren</span><select data-k="exportArea"><option value="figure">nur die Abbildung</option><option value="page">ganze Seite mit Abbildung</option></select></div>
+    <div class="row" title="„Ganze Seite“ exportiert das gewählte Seitenformat (Layout → Seite) mit der Abbildung an ihrer Stelle; „gewählte Platzhalter“ nur die ausgewählten Platzhalter (Shift/Strg + Klick für mehrere), zugeschnitten"><span>Exportieren</span><select data-k="exportArea"><option value="figure">nur die Abbildung</option><option value="page">ganze Seite mit Abbildung</option><option value="panels">gewählte Platzhalter</option></select></div>
     <div class="btns"><button id="btnPng" class="primary">PNG</button><button id="btnTif">TIFF (LZW)</button><button id="btnJpg">JPG</button><button id="btnSvg">SVG</button><button id="btnPdf">PDF (Drucken)</button><button id="btnWord">Für Word kopieren</button></div>
+    <div class="btns"><button id="btnExpPanels" title="Gewählte Platzhalter samt Originalbildern, Ebenen, Annotationen und Stil als Datei (.platzhalter.json) – zum Weitergeben, Einfügen in ein anderes Projekt oder als Inset">Platzhalter (JSON)</button><button id="btnCopyPanels" title="Gewählte Platzhalter samt Inhalt in die Zwischenablage (Strg+C) – im selben oder einem anderen Projekt mit Strg+V einfügen">Platzhalter kopieren</button></div>
     <p class="hint">PNG, TIFF, JPG und SVG fragen nach Ordner und Dateinamen (Edge/Chrome; der zuletzt gewählte Ordner wird vorgeschlagen, andere Browser laden die Datei herunter). PNG, TIFF und JPG enthalten die dpi-Angabe; in Word mit 100 % eingefügt hat die Abbildung genau die eingestellte Größe. SVG bettet Fotos als Bilder ein; eingefügte SVGs, Text und Maßstab bleiben Vektoren (außer das SVG wurde gedreht oder in Helligkeit/Kontrast geändert).</p>
   </details>
 
@@ -388,8 +389,8 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <li>Bilder auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt.</li>
       <li>Maßstab kalibrieren (<kbd>M</kbd>) – bei TIFF aus REM/TEM/ImageJ oft automatisch.</li>
       <li>Den Standardstil links einstellen, einzelne Abweichungen rechts.</li>
-      <li>Platzhalter in ein anderes Projekt übernehmen: wählen (Shift/Strg + Klick für mehrere), <kbd>Strg</kbd>+<kbd>C</kbd> bzw. „Platzhalter kopieren“, im anderen Projekt <kbd>Strg</kbd>+<kbd>V</kbd>. Mit dabei sind Originalbilder (verlustfrei), Ebenen, Insets, Texte, Annotationen, Kalibrierung und der festgeschriebene Stil. „Exportieren…“ speichert dasselbe als .platzhalter.json; „Importieren…“, „Öffnen“ oder Drag &amp; Drop fügt sie zum Projekt hinzu. Als Inset: die Datei auf ein Inset mit eigenem Bild ziehen (oder Doppelklick bzw. „Bild…“ und die Datei wählen) – oder das Inset wählen und <kbd>Strg</kbd>+<kbd>V</kbd>. Das Inset zeigt dann den ganzen Platzhalter mit Ebenen, Annotationen und Maßstab; Schrift und Linien behalten ihre Größe in pt.</li>
-      <li>Exportieren: Kopfzeile („Für Word kopieren“, PNG, TIFF) oder links unter „Export“ (auch SVG, JPG, PDF).</li>
+      <li>Platzhalter in ein anderes Projekt übernehmen: wählen (Shift/Strg + Klick für mehrere), <kbd>Strg</kbd>+<kbd>C</kbd> bzw. „Platzhalter kopieren“, im anderen Projekt <kbd>Strg</kbd>+<kbd>V</kbd>. Mit dabei sind Originalbilder (verlustfrei), Ebenen, Insets, Texte, Annotationen, Kalibrierung und der festgeschriebene Stil. Unter „Export“ speichert „Platzhalter (JSON)“ dasselbe als .platzhalter.json; „Platzhalter importieren…“, „Öffnen“ oder Drag &amp; Drop fügt sie zum Projekt hinzu. Als Inset: die Datei auf ein Inset mit eigenem Bild ziehen (oder Doppelklick bzw. „Bild…“ und die Datei wählen) – oder das Inset wählen und <kbd>Strg</kbd>+<kbd>V</kbd>. Das Inset zeigt dann den ganzen Platzhalter mit Ebenen, Annotationen und Maßstab; Schrift und Linien behalten ihre Größe in pt.</li>
+      <li>Exportieren: Kopfzeile („Für Word kopieren“, PNG, TIFF) oder links unter „Export“ (auch SVG, JPG, PDF). Mit „Exportieren: gewählte Platzhalter“ nur die ausgewählten Platzhalter, zugeschnitten.</li>
     </ol>
   </div>
 </dialog>
@@ -1464,11 +1465,14 @@ function buildOps(o = {}) {
   if (S.capOn && S.capText.trim()) { cap = textBlock(S.capText, S.capSize, false, W - 2 * m, S.capAlign); H = H0 + S.capSize * PT * 0.8 + cap.h + m; }
   if (!S.transparent) ops.push({ k: 'rect', x: 0, y: 0, w: W, h: H, fill: S.bg });
   const labels = panelLabels(), shared = sharedLen();
+  if (o.only) ops.length = 0;   // nur gewählte Platzhalter: den Hintergrund setzt exportOps()
   ST.panels.forEach((p, i) => {
+    if (o.only && !o.only.has(p.id)) return;
     const hit = { id: p.id, R: { x: p.x, y: p.y, w: p.w, h: p.h }, g: geom(p), insets: [] };
     hits.push(hit);
     ops.push(...panelOps(p, labels[i], shared, o, hit));
   });
+  if (o.only) return { ops, W, H, H0, hits };
   ops.push(...headOps());
   if (cap) ops.push(...blockOps(cap, m, H0 + S.capSize * PT * 0.8, '#000000', W - 2 * m));
   return { ops, W, H, H0, hits };
@@ -1571,6 +1575,13 @@ function drawOps(ctx, ops, hi) {
 }
 // Was exportiert wird: nur die Abbildung oder die ganze Seite mit der Abbildung an ihrer Stelle
 function exportOps() {
+  // Gewählte Platzhalter: nur diese, zugeschnitten auf ihren gemeinsamen Umriss (ohne Spalten-/Zeilenköpfe und Unterschrift)
+  if (S.exportArea === 'panels') {
+    const ps = chosenPanels(); if (!ps.length) throw new Error('kein Platzhalter gewählt');
+    const r = buildOps({ only: new Set(ps.map(p => p.id)) }), b = panelsBox(ps);
+    return { ...r, W: b.w, H: b.h, ops: [...(S.transparent ? [] : [{ k: 'rect', x: 0, y: 0, w: b.w, h: b.h, fill: S.bg }]),
+      { k: 'tr', dx: -b.x, dy: -b.y, ops: r.ops }] };
+  }
   const r = buildOps(), pg = S.exportArea === 'page' ? pageRect(r.W) : null;
   if (!pg) return r;
   return { ...r, W: pg.w, H: pg.h, ops: [...(S.transparent ? [] : [{ k: 'rect', x: 0, y: 0, w: pg.w, h: pg.h, fill: '#ffffff' }]),
@@ -1768,8 +1779,10 @@ function drawSizeLabels(ctx, r, pg) {
 }
 function status(r) {
   const sc = (+S.dpi || 300) / 96, u = S.figUnit === 'in' ? 'Zoll' : S.figUnit, notes = [];
-  const pg = pageRect(r.W), exPage = pg && S.exportArea === 'page', exW = exPage ? pg.w : r.W, exH = exPage ? pg.h : r.H;
-  const st = [`${r2(fromPx(r.W, S.figUnit))} × ${r2(fromPx(r.H, S.figUnit))} ${u}`, `Export ${exPage ? 'Seite ' : ''}${Math.round(exW * sc)} × ${Math.round(exH * sc)} px bei ${S.dpi} dpi`, `${ST.panels.length} Platzhalter`];
+  const pg = pageRect(r.W), exPage = pg && S.exportArea === 'page', exPan = S.exportArea === 'panels' ? chosenPanels() : null;
+  const pb = exPan && exPan.length ? panelsBox(exPan) : null, exW = exPage ? pg.w : pb ? pb.w : r.W, exH = exPage ? pg.h : pb ? pb.h : r.H;
+  const st = [`${r2(fromPx(r.W, S.figUnit))} × ${r2(fromPx(r.H, S.figUnit))} ${u}`,
+    exPan && !pb ? 'Export: erst Platzhalter wählen' : `Export ${exPage ? 'Seite ' : pb ? nPanels(exPan.length) + ' ' : ''}${Math.round(exW * sc)} × ${Math.round(exH * sc)} px bei ${S.dpi} dpi`, `${ST.panels.length} Platzhalter`];
   const out = ST.panels.map((p, i) => p.x < -0.5 || p.y < -0.5 || p.x + p.w > r.W + 0.5 || p.y + p.h > r.H0 + 0.5 ? panelLabels()[i] || i + 1 : null).filter(Boolean);
   if (out.length) notes.push(`außerhalb der Abbildung (wird abgeschnitten): ${out.join(', ')}`);
   if (pg && (r.W > pg.w - 2 * pg.m + 0.5 || r.H > pg.h - 2 * pg.m + 0.5)) notes.push('Abbildung größer als der Satzspiegel der Seite');
@@ -2467,6 +2480,21 @@ document.addEventListener('paste', e => {
 const CLIP_TAG = 'ImageDesigner-Platzhalter:';
 const chosenPanels = () => msel.size > 1 ? ST.panels.filter(p => msel.has(p.id)) : [selP()].filter(Boolean);
 const nPanels = n => n > 1 ? `${n} Platzhalter` : 'Platzhalter';
+// Gemeinsamer Umriss mehrerer Platzhalter
+function panelsBox(ps) {
+  const x = Math.min(...ps.map(p => p.x)), y = Math.min(...ps.map(p => p.y));
+  return { x, y, w: Math.max(...ps.map(p => p.x + p.w)) - x, h: Math.max(...ps.map(p => p.y + p.h)) - y };
+}
+// Zusatz zum Dateinamen: Label eines einzelnen Platzhalters, z. B. „_a“
+function panelSuffix(ps) {
+  const lbl = ps.length === 1 ? panelLabels()[ST.panels.indexOf(ps[0])] : '';
+  return lbl ? '_' + lbl.replace(/[\\/:*?"<>|()\s.]/g, '') : '';
+}
+// Export „gewählte Platzhalter“ ohne Auswahl: Hinweis statt Fehler
+function noPanelChosen() {
+  if (S.exportArea !== 'panels' || chosenPanels().length) return false;
+  toast('Export „gewählte Platzhalter“: erst einen Platzhalter wählen'); return true;
+}
 async function panelsPayload(ps) {
   const panels = ps.map(p => { const q = JSON.parse(JSON.stringify(p)); q.fix = q.fix || {}; for (const k of FIX_KEYS) if (q.fix[k] == null) q.fix[k] = S[k]; return q; });
   const imgs = {}, images = {};
@@ -2485,8 +2513,7 @@ async function copyPanels() {
 async function exportPanels() {
   const ps = chosenPanels();
   if (!ps.length) { toast('Erst einen Platzhalter wählen'); return; }
-  const lbl = ps.length === 1 ? panelLabels()[ST.panels.indexOf(ps[0])] : '';
-  const name = safeName() + (lbl ? '_' + lbl.replace(/[\\/:*?"<>|()\s]/g, '') : '') + '.platzhalter.json';
+  const name = safeName() + panelSuffix(ps) + '.platzhalter.json';
   try {
     let h = null;
     if (canSaveFS()) h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Platzhalter', accept: { 'application/json': ['.json'] } }], id: 'bildtafelPlatzhalter' });
@@ -3391,7 +3418,8 @@ const busy = async (msg, fn) => { $('#status').textContent = msg; await new Prom
 // Export mit „Speichern unter“ (Edge/Chrome): erst Ordner und Namen wählen – das braucht den Klick –, dann erzeugen.
 // Der Dialog merkt sich den zuletzt gewählten Ordner. Andere Browser laden die Datei herunter.
 async function saveExport(msg, ext, desc, mime, make) {
-  const name = safeName() + ext;
+  if (noPanelChosen()) return;
+  const name = safeName() + (S.exportArea === 'panels' ? panelSuffix(chosenPanels()) : '') + ext;
   let h = null;
   if (canSaveFS()) {
     try { h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }], id: 'bildtafelExport' }); }
@@ -3408,6 +3436,7 @@ const saveJpg = () => saveExport('JPG wird erzeugt …', '.jpg', 'JPG-Bild', 'im
 const saveTif = () => saveExport('TIFF wird erzeugt …', '.tif', 'TIFF-Bild', 'image/tiff', tiffBlob);
 const saveSvg = () => saveExport('SVG wird erzeugt …', '.svg', 'SVG-Grafik', 'image/svg+xml', async () => new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + (await buildSVG()).svg], { type: 'image/svg+xml' }));
 async function copyForWord() {
+  if (noPanelChosen()) return;
   try {
     const png = pngBlob(), r = exportOps();
     const html = blobURL(await png).then(b64 => new Blob([`<img src="${b64}" style="width:${f2(r.W * 0.75)}pt;height:${f2(r.H * 0.75)}pt" alt="Abbildung">`], { type: 'text/html' }));
@@ -3416,6 +3445,7 @@ async function copyForWord() {
   } catch (err) { console.error(err); toast('Kopieren nicht möglich – bitte „PNG speichern“ verwenden'); }
 }
 function printPdf() {
+  if (noPanelChosen()) return;
   const w = window.open('', '_blank');
   if (!w) { toast('Popup wurde blockiert – bitte Popups erlauben'); return; }
   w.document.write('<p style="font:14px sans-serif">PDF wird vorbereitet …</p>');
