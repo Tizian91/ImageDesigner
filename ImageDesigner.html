@@ -182,6 +182,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
     <div class="sub">Platzhalter <span id="layoutMode" style="text-transform:none;font-weight:400"></span></div>
     <div id="plist"></div>
     <div class="btns"><button id="btnAdd">+ Platzhalter</button><button id="btnOpen">Bilder öffnen…</button><button id="btnRelayout" title="Positionen wieder automatisch (Smart) anordnen">Neu anordnen</button><button id="btnFitFig" title="Breite und Höhe der Abbildung so setzen, dass alle Platzhalter (mit Außenrand) hineinpassen">Abbildung an Platzhalter anpassen</button></div>
+    <div class="btns"><button id="btnCopyPanels" title="Gewählte Platzhalter samt Bildern, Ebenen, Annotationen und Stil in die Zwischenablage (Strg+C) – im selben oder einem anderen Projekt mit Strg+V einfügen">Platzhalter kopieren</button><button id="btnExpPanels" title="Gewählte Platzhalter samt Originalbildern als Datei (.platzhalter.json) speichern">Exportieren…</button><button id="btnImpPanels" title="Exportierte Platzhalter zum Projekt hinzufügen (auch per Drag &amp; Drop auf die Fläche)">Importieren…</button><input type="file" id="panelsFile" accept=".json" hidden></div>
     <input type="file" id="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.svg,.bmp,.gif,.webp,image/*" multiple hidden>
     <p class="hint">Bei „Frei“: auf leerer Fläche Rahmen aufziehen oder Bilder dorthin ziehen, zum Schluss „Abbildung an Platzhalter anpassen“. Bilder (PNG, JPG, TIFF) und Diagramme (SVG/PNG aus dem Diagramm-Designer) auf einen Platzhalter ziehen, mit Strg+V einfügen oder mehrere auf einmal auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt, fehlende ergänzt. Reihenfolge mit ⠿ ziehen.</p>
     <div class="sub">Ausrichten &amp; Verteilen</div>
@@ -386,6 +387,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <li>Bilder auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt.</li>
       <li>Maßstab kalibrieren (<kbd>M</kbd>) – bei TIFF aus REM/TEM/ImageJ oft automatisch.</li>
       <li>Den Standardstil links einstellen, einzelne Abweichungen rechts.</li>
+      <li>Platzhalter in ein anderes Projekt übernehmen: wählen (Shift/Strg + Klick für mehrere), <kbd>Strg</kbd>+<kbd>C</kbd> bzw. „Platzhalter kopieren“, im anderen Projekt <kbd>Strg</kbd>+<kbd>V</kbd>. Mit dabei sind Originalbilder (verlustfrei), Ebenen, Insets, Texte, Annotationen, Kalibrierung und der festgeschriebene Stil. „Exportieren…“ speichert dasselbe als .platzhalter.json; „Importieren…“, „Öffnen“ oder Drag &amp; Drop fügt sie zum Projekt hinzu.</li>
       <li>Exportieren: Kopfzeile („Für Word kopieren“, PNG, TIFF) oder links unter „Export“ (auch SVG, JPG, PDF).</li>
     </ol>
   </div>
@@ -2427,6 +2429,8 @@ const IMG_RE = /\.(png|jpe?g|tiff?|svg|bmp|gif|webp)$/i;
 // Strg+V: Bild aus der Zwischenablage (z. B. „Bild kopieren“ im Diagramm-Designer) in den gewählten leeren Platzhalter oder einen neuen
 document.addEventListener('paste', e => {
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const txt = e.clipboardData.getData('text/plain');
+  if (txt && txt.startsWith(CLIP_TAG)) { e.preventDefault(); pastePanels(txt); return; }
   const files = [];
   for (const it of e.clipboardData.items) if (it.kind === 'file' && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) files.push(new File([f], f.name && f.name !== 'image.png' ? f.name : 'eingefuegt.' + (it.type.includes('svg') ? 'svg' : 'png'), { type: it.type })); }
   if (!files.length) { const t = e.clipboardData.getData('text/plain'); if (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t)) files.push(new File([t], 'eingefuegt.svg', { type: 'image/svg+xml' })); }
@@ -2435,6 +2439,67 @@ document.addEventListener('paste', e => {
   const p = selP();
   loadInto(files.slice(0, 1), p && !p.img ? p : null);
 });
+/* Platzhalter kopieren (Strg+C) und einfügen (Strg+V), auch in ein anderes Projekt oder Fenster.
+   In die Zwischenablage kommt Text: Platzhalter samt Ebenen, Insets, Texten, Annotationen, die Bilddaten (Kalibrierung,
+   Zuschnitt) und die Originaldateien der Bilder als Data-URL – verlustfrei wie in der Projektdatei. Der Stil wird
+   festgeschrieben (wie „📌 fixieren“), damit der Platzhalter im Zielprojekt genauso aussieht. */
+const CLIP_TAG = 'ImageDesigner-Platzhalter:';
+const chosenPanels = () => msel.size > 1 ? ST.panels.filter(p => msel.has(p.id)) : [selP()].filter(Boolean);
+const nPanels = n => n > 1 ? `${n} Platzhalter` : 'Platzhalter';
+async function panelsPayload(ps) {
+  const panels = ps.map(p => { const q = JSON.parse(JSON.stringify(p)); q.fix = q.fix || {}; for (const k of ALL_KEYS) if (q.fix[k] == null) q.fix[k] = S[k]; return q; });
+  const imgs = {}, images = {};
+  for (const id of usedImgs({ panels })) { if (ST.imgs[id]) imgs[id] = ST.imgs[id]; const im = IMG.get(id); if (im) images[id] = { name: im.name, meta: im.meta, data: await blobURL(im.blob) }; }
+  return { app: 'ImageDesigner', kind: 'panels', version: 1, panels, imgs, images };
+}
+async function copyPanels() {
+  const ps = chosenPanels();
+  if (!ps.length) { toast('Erst einen Platzhalter wählen'); return; }
+  $('#status').textContent = 'Platzhalter werden kopiert …';
+  try { await navigator.clipboard.writeText(CLIP_TAG + JSON.stringify(await panelsPayload(ps))); toast(`${nPanels(ps.length)} kopiert – mit Strg+V einfügen`); }
+  catch (err) { console.error(err); toast('Kopieren nicht möglich: ' + (err.message || err)); }
+  finally { render(); }
+}
+// Als Datei (.platzhalter.json): Importieren, Öffnen oder Drag & Drop fügt sie zum Projekt hinzu
+async function exportPanels() {
+  const ps = chosenPanels();
+  if (!ps.length) { toast('Erst einen Platzhalter wählen'); return; }
+  const lbl = ps.length === 1 ? panelLabels()[ST.panels.indexOf(ps[0])] : '';
+  const name = safeName() + (lbl ? '_' + lbl.replace(/[\\/:*?"<>|()\s]/g, '') : '') + '.platzhalter.json';
+  try {
+    let h = null;
+    if (canSaveFS()) h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Platzhalter', accept: { 'application/json': ['.json'] } }], id: 'bildtafelPlatzhalter' });
+    $('#status').textContent = 'Platzhalter werden exportiert …';
+    const blob = new Blob([JSON.stringify(await panelsPayload(ps))], { type: 'application/json' });
+    if (h) { const w = await h.createWritable(); await w.write(blob); await w.close(); toast(`${nPanels(ps.length)} exportiert: ${h.name}`); }
+    else { download(blob, name); toast(`${name} heruntergeladen`); }
+  } catch (err) { if (err.name !== 'AbortError') { console.error(err); toast('Export fehlgeschlagen: ' + (err.message || err)); } }
+  finally { render(); }
+}
+async function pastePanels(txt) {
+  try { await insertPanels(JSON.parse(txt.slice(CLIP_TAG.length))); }
+  catch (err) { console.error(err); toast('Einfügen nicht möglich: ' + (err.message || err)); render(); }
+}
+// Platzhalter aus Zwischenablage oder Datei hinzufügen; das übrige Projekt bleibt unverändert
+async function insertPanels(o) {
+  if (!o || o.app !== 'ImageDesigner' || o.kind !== 'panels' || !Array.isArray(o.panels)) throw new Error('unbekanntes Format');
+  $('#status').textContent = 'Platzhalter werden eingefügt …';
+  for (const [id, rec] of Object.entries(o.images || {})) {
+    if (IMG.has(id) || !/^data:image\//.test(rec.data)) continue;
+    const blob = await (await fetch(rec.data)).blob(); await addImage(id, { ...rec, blob }); dbPutImg(id).catch(() => { });
+  }
+  for (const [id, d] of Object.entries(o.imgs || {})) if (!ST.imgs[id]) ST.imgs[id] = d;
+  const ids = [];
+  for (const p of sanitize({ S: { ...S }, panels: o.panels }).panels) {
+    p.id = uid(); for (const el of [...p.texts, ...p.insets, ...p.annots, ...p.layers]) el.id = uid();
+    if (p.img && !IMG.has(p.img)) p.img = null;
+    p.layers = p.img ? p.layers.filter(L => IMG.has(L.img)) : []; for (const i of p.insets) if (i.img && !IMG.has(i.img)) i.img = null;
+    if (ST.L.mode === 'free') while (ST.panels.some(q => Math.abs(q.x - p.x) < 1 && Math.abs(q.y - p.y) < 1)) { p.x += 20; p.y += 20; }
+    ST.panels.push(p); ids.push(p.id);
+  }
+  sel = ids[0] || null; msel = new Set(ids); selItem = null; selLayer = null;
+  commit(); refreshAll(); toast(`${nPanels(ids.length)} eingefügt`);
+}
 // Dateien in einen Platzhalter (bzw. ein Inset); weitere Dateien füllen leere Platzhalter, fehlende werden ergänzt.
 // at (freie Platzierung, auf leere Fläche abgelegt): immer neue Platzhalter an dieser Stelle, passend zum Bild.
 async function loadInto(files, target, inset, at) {
@@ -2569,6 +2634,8 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openProject(); return; }
   if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  // Strg+C: gewählte Platzhalter samt Inhalt kopieren (markierter Text auf der Seite wird normal kopiert)
+  if ((e.ctrlKey || e.metaKey) && !typing && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c' && (sel || msel.size) && !String(window.getSelection())) { e.preventDefault(); copyPanels(); return; }
   // Strg+A: alle Platzhalter auswählen – dann lässt sich die ganze Abbildung mit einem Zug (oder den Pfeiltasten) verschieben
   if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'a') {
     e.preventDefault();
@@ -3533,6 +3600,7 @@ async function loadProjectFile(f, handle) {
   try {
     const o = JSON.parse(await f.text());
     if (!o || o.app !== 'ImageDesigner') throw new Error('keine Projektdatei des Bildtafel-Designers');
+    if (o.kind === 'panels') { await insertPanels(o); return; }   // exportierte Platzhalter: zum Projekt hinzufügen
     $('#status').textContent = `${f.name} wird geöffnet …`;
     for (const [id, rec] of Object.entries(o.images || {})) {
       if (!/^data:image\//.test(rec.data)) continue;
@@ -3551,6 +3619,10 @@ async function openProject() {
 $('#hSave').onclick = $('#btnSaveProj').onclick = () => saveProject(false);
 $('#hSaveAs').onclick = $('#btnSaveProjAs').onclick = () => saveProject(true);
 $('#hOpen').onclick = $('#btnLoadProj').onclick = openProject;
+$('#btnCopyPanels').onclick = copyPanels;
+$('#btnExpPanels').onclick = exportPanels;
+$('#btnImpPanels').onclick = () => $('#panelsFile').click();
+$('#panelsFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadProjectFile(f, null); };
 $('#projFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadProjectFile(f, null); };
 // Neu: leere Fläche im Ausgangszustand (optional mit dem aktuellen Stil). Bleibt rückgängig machbar; eigene Stile bleiben erhalten.
 function newProject(keepStyle) {
