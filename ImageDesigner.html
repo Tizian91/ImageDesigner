@@ -213,7 +213,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
   <details open>
     <summary>Export</summary>
     <div class="row"><span>Export-Auflösung</span><select data-k="dpi" data-num="1"><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="1200">1200 dpi</option></select></div>
-    <div class="row"><span>Dateiname</span><input data-k="fileName" style="width:150px"></div>
+    <div class="row"><span>Dateiname</span><input data-k="fileName" style="width:150px" title="Name für Exporte. Leer oder „abbildung“: Name der Projektdatei"></div>
     <div class="row" title="„Ganze Seite“ exportiert das gewählte Seitenformat (Layout → Seite) mit der Abbildung an ihrer Stelle"><span>Exportieren</span><select data-k="exportArea"><option value="figure">nur die Abbildung</option><option value="page">ganze Seite mit Abbildung</option></select></div>
     <div class="btns"><button id="btnPng" class="primary">PNG</button><button id="btnTif">TIFF (LZW)</button><button id="btnJpg">JPG</button><button id="btnSvg">SVG</button><button id="btnPdf">PDF (Drucken)</button><button id="btnWord">Für Word kopieren</button></div>
     <p class="hint">PNG, TIFF, JPG und SVG fragen nach Ordner und Dateinamen (Edge/Chrome; der zuletzt gewählte Ordner wird vorgeschlagen, andere Browser laden die Datei herunter). PNG, TIFF und JPG enthalten die dpi-Angabe; in Word mit 100 % eingefügt hat die Abbildung genau die eingestellte Größe. SVG bettet Fotos als Bilder ein; eingefügte SVGs, Text und Maßstab bleiben Vektoren (außer das SVG wurde gedreht oder in Helligkeit/Kontrast geändert).</p>
@@ -440,7 +440,11 @@ const f2 = v => +(+v).toFixed(2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const uid = () => Math.random().toString(36).slice(2, 10);
-const safeName = () => (S.fileName || 'abbildung').replace(/[\\/:*?"<>|]/g, '_');
+// Name für Exporte: ein eigener „Dateiname“ hat Vorrang; sonst (leer oder Standard „abbildung“) der Name der Projektdatei
+const safeName = () => {
+  const f = (S.fileName || '').trim(), proj = projName.replace(/(\.bildtafel)?\.json$/i, '').trim();
+  return ((f && f !== DEF.fileName ? f : proj) || f || 'abbildung').replace(/[\\/:*?"<>|]/g, '_');
+};
 const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };
 
 /* ---------- Zustand ----------
