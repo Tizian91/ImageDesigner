@@ -183,7 +183,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
     <div id="plist"></div>
     <div class="btns"><button id="btnAdd">+ Platzhalter</button><button id="btnOpen">Bilder öffnen…</button><button id="btnRelayout" title="Positionen wieder automatisch (Smart) anordnen">Neu anordnen</button><button id="btnFitFig" title="Breite und Höhe der Abbildung so setzen, dass alle Platzhalter (mit Außenrand) hineinpassen">Abbildung an Platzhalter anpassen</button></div>
     <div class="btns"><button id="btnCopyPanels" title="Gewählte Platzhalter samt Bildern, Ebenen, Annotationen und Stil in die Zwischenablage (Strg+C) – im selben oder einem anderen Projekt mit Strg+V einfügen">Platzhalter kopieren</button><button id="btnExpPanels" title="Gewählte Platzhalter samt Originalbildern als Datei (.platzhalter.json) speichern">Exportieren…</button><button id="btnImpPanels" title="Exportierte Platzhalter zum Projekt hinzufügen (auch per Drag &amp; Drop auf die Fläche)">Importieren…</button><input type="file" id="panelsFile" accept=".json" hidden></div>
-    <input type="file" id="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.svg,.bmp,.gif,.webp,image/*" multiple hidden>
+    <input type="file" id="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.svg,.bmp,.gif,.webp,image/*,.json" multiple hidden>
     <p class="hint">Bei „Frei“: auf leerer Fläche Rahmen aufziehen oder Bilder dorthin ziehen, zum Schluss „Abbildung an Platzhalter anpassen“. Bilder (PNG, JPG, TIFF) und Diagramme (SVG/PNG aus dem Diagramm-Designer) auf einen Platzhalter ziehen, mit Strg+V einfügen oder mehrere auf einmal auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt, fehlende ergänzt. Reihenfolge mit ⠿ ziehen.</p>
     <div class="sub">Ausrichten &amp; Verteilen</div>
     <div class="btns" id="alignBtns"></div>
@@ -387,7 +387,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
       <li>Bilder auf die Fläche ziehen – leere Platzhalter werden der Reihe nach gefüllt.</li>
       <li>Maßstab kalibrieren (<kbd>M</kbd>) – bei TIFF aus REM/TEM/ImageJ oft automatisch.</li>
       <li>Den Standardstil links einstellen, einzelne Abweichungen rechts.</li>
-      <li>Platzhalter in ein anderes Projekt übernehmen: wählen (Shift/Strg + Klick für mehrere), <kbd>Strg</kbd>+<kbd>C</kbd> bzw. „Platzhalter kopieren“, im anderen Projekt <kbd>Strg</kbd>+<kbd>V</kbd>. Mit dabei sind Originalbilder (verlustfrei), Ebenen, Insets, Texte, Annotationen, Kalibrierung und der festgeschriebene Stil. „Exportieren…“ speichert dasselbe als .platzhalter.json; „Importieren…“, „Öffnen“ oder Drag &amp; Drop fügt sie zum Projekt hinzu.</li>
+      <li>Platzhalter in ein anderes Projekt übernehmen: wählen (Shift/Strg + Klick für mehrere), <kbd>Strg</kbd>+<kbd>C</kbd> bzw. „Platzhalter kopieren“, im anderen Projekt <kbd>Strg</kbd>+<kbd>V</kbd>. Mit dabei sind Originalbilder (verlustfrei), Ebenen, Insets, Texte, Annotationen, Kalibrierung und der festgeschriebene Stil. „Exportieren…“ speichert dasselbe als .platzhalter.json; „Importieren…“, „Öffnen“ oder Drag &amp; Drop fügt sie zum Projekt hinzu. Als Inset: die Datei auf ein Inset mit eigenem Bild ziehen (oder Doppelklick bzw. „Bild…“ und die Datei wählen) – oder das Inset wählen und <kbd>Strg</kbd>+<kbd>V</kbd>. Das Inset zeigt dann den ganzen Platzhalter mit Ebenen, Annotationen und Maßstab; Schrift und Linien behalten ihre Größe in pt.</li>
       <li>Exportieren: Kopfzeile („Für Word kopieren“, PNG, TIFF) oder links unter „Export“ (auch SVG, JPG, PDF).</li>
     </ol>
   </div>
@@ -949,7 +949,7 @@ function panelLabels() {
 const baseScale = (p, sr) => (p.fit === 'contain' ? Math.min : Math.max)(p.w / sr.w, p.h / sr.h);
 // Gleiche Vergrößerung: alle kalibrierten Bilder bekommen denselben Maßstab (Meter je Figurpixel).
 // Bezug ist das Bild, das am wenigsten vergrößert werden muss, um seinen Platzhalter zu füllen.
-const magOn = p => !!(S.sameMag && p.img && ST.imgs[p.img] && ST.imgs[p.img].mpp > 0);
+const magOn = p => !!(S.sameMag && !p.nested && p.img && ST.imgs[p.img] && ST.imgs[p.img].mpp > 0);
 // Je Dimension (Realraum / reziprok) ein eigener gemeinsamer Maßstab
 function commonT(dim) {
   let t = Infinity;
@@ -1196,6 +1196,7 @@ function sbItem(info, p) {
 }
 function insetAspect(p, ins) {
   if (ins.src === 'region' && ins.region) return ins.region.w / ins.region.h;
+  if (ins.src === 'panel' && ins.panel) return ins.panel.w / ins.panel.h;
   const r = ins.img && srcRect(ins.img); return r ? r.w / r.h : 4 / 3;
 }
 function insetItem(p, ins, g, hit, preview) {
@@ -1218,6 +1219,9 @@ function insetItem(p, ins, g, hit, preview) {
           o.unshift({ k: 'path', d: pairs.map(([a, b]) => `M${f2(a[0])} ${f2(a[1])}L${f2(b[0])} ${f2(b[1])}`).join(''), stroke: col, sw: sw * 0.75 });
         }
       }
+    } else if (ins.src === 'panel' && ins.panel) {   // ganzer Platzhalter, neu gesetzt in der Größe des Insets
+      const q = { ...ins.panel, x, y, w, h, nested: true };
+      o.push(...panelOps(q, '', {}, {}, { id: q.id, R: { x, y, w, h }, g: geom(q), insets: [] }));
     } else if (ins.img && IMG.has(ins.img)) {
       const sr = srcRect(ins.img);
       o.push({ k: 'img', id: ins.img, adj: ins.adj || null, sx: sr.x, sy: sr.y, sw: sr.w, sh: sr.h, x, y, w, h });
@@ -1453,8 +1457,19 @@ function buildOps(o = {}) {
   if (!S.transparent) ops.push({ k: 'rect', x: 0, y: 0, w: W, h: H, fill: S.bg });
   const labels = panelLabels(), shared = sharedLen();
   ST.panels.forEach((p, i) => {
-    const R = { x: p.x, y: p.y, w: p.w, h: p.h }, g = geom(p), hit = { id: p.id, R, g, insets: [] }, inner = [], v = svOf(p, p);
+    const hit = { id: p.id, R: { x: p.x, y: p.y, w: p.w, h: p.h }, g: geom(p), insets: [] };
     hits.push(hit);
+    ops.push(...panelOps(p, labels[i], shared, o, hit));
+  });
+  ops.push(...headOps());
+  if (cap) ops.push(...blockOps(cap, m, H0 + S.capSize * PT * 0.8, '#000000', W - 2 * m));
+  return { ops, W, H, H0, hits };
+}
+// Ein Platzhalter mit allem, was darin liegt. Auch für Insets, die einen ganzen Platzhalter enthalten (p.nested:
+// eigener Maßstab, ohne Rahmen – den zeichnet das Inset).
+function panelOps(p, label, shared, o, hit) {
+  const ops = [], R = hit.R, g = hit.g, inner = [], v = svOf(p, p);
+  {
     if (g) {
       const bg = v('panelBgOff') ? [] : [{ k: 'rect', ...R, fill: v('panelBg') }], pix = imageOps(p, g, o);
       // Mit Ebenen: Grund, Grundbild und Ebenen als eine Gruppe (die Mischmodi wirken nur darin; im SVG ein flaches Bild)
@@ -1463,7 +1478,7 @@ function buildOps(o = {}) {
     }
     // Elemente in den Ecken, jedes mit seinem eigenen Abstand zum Rand (pt)
     const C = { ul: [], uc: [], ur: [], ll: [], lc: [], lr: [] }, put = (c, it, pad) => { if (it) C[c].push(Object.assign(it, { pad: pad * PT })); };
-    if (S.lblOn && labels[i]) put(v('lblCorner'), labelItem(labels[i], p), v('lblPad'));
+    if (S.lblOn && label) put(v('lblCorner'), labelItem(label, p), v('lblPad'));
     const sbc = v('sbCorner'), sb = sbItem(sbInfo(p, g, shared), p);
     hit.sb = sb ? { corner: sbc } : null;
     if (sbc[0] === 'l') put(sbc, sb, v('sbPad'));
@@ -1483,14 +1498,12 @@ function buildOps(o = {}) {
       }
     }
     if (inner.length) ops.push({ k: 'clip', ...R, ops: inner });
-    if (v('frameOn')) {
+    if (v('frameOn') && !p.nested) {
       const fw = v('frameW') * PT;
       if (fw > 0) ops.push({ k: 'rect', x: R.x + fw / 2, y: R.y + fw / 2, w: R.w - fw, h: R.h - fw, stroke: v('frameColor'), sw: fw });
     }
-  });
-  ops.push(...headOps());
-  if (cap) ops.push(...blockOps(cap, m, H0 + S.capSize * PT * 0.8, '#000000', W - 2 * m));
-  return { ops, W, H, H0, hits };
+  }
+  return ops;
 }
 
 /* ---------- Ausgabe: Canvas ---------- */
@@ -2477,23 +2490,51 @@ async function exportPanels() {
   finally { render(); }
 }
 async function pastePanels(txt) {
-  try { await insertPanels(JSON.parse(txt.slice(CLIP_TAG.length))); }
+  const p = selP(), ins = p && selItem && selItem.kind === 'inset' && p.insets.find(i => i.id === selItem.id && i.src !== 'region');
+  try { const o = JSON.parse(txt.slice(CLIP_TAG.length)); if (ins) await panelIntoInset(o, p, ins); else await insertPanels(o); }
   catch (err) { console.error(err); toast('Einfügen nicht möglich: ' + (err.message || err)); render(); }
 }
-// Platzhalter aus Zwischenablage oder Datei hinzufügen; das übrige Projekt bleibt unverändert
-async function insertPanels(o) {
-  if (!o || o.app !== 'ImageDesigner' || o.kind !== 'panels' || !Array.isArray(o.panels)) throw new Error('unbekanntes Format');
-  $('#status').textContent = 'Platzhalter werden eingefügt …';
+// Neue IDs (auch in eingebetteten Platzhaltern), damit Kopien nicht mit dem Original kollidieren
+function renewIds(p) {
+  p.id = uid();
+  for (const el of [...p.texts, ...p.insets, ...p.annots, ...p.layers]) el.id = uid();
+  for (const i of p.insets) if (i.src === 'panel' && i.panel) renewIds(i.panel);
+}
+// Verweise auf fehlende Bilder entfernen (auch in eingebetteten Platzhaltern)
+function dropMissing(p) {
+  if (p.img && !IMG.has(p.img)) p.img = null;
+  p.layers = p.img ? p.layers.filter(L => IMG.has(L.img)) : [];
+  p.insets = p.insets.filter(i => i.src === 'region' ? p.img : i.src === 'panel' ? i.panel : true);
+  for (const i of p.insets) { if (i.img && !IMG.has(i.img)) i.img = null; if (i.src === 'panel') dropMissing(i.panel); }
+}
+function checkPanelsPayload(o) { if (!o || o.app !== 'ImageDesigner' || o.kind !== 'panels' || !Array.isArray(o.panels) || !o.panels.length) throw new Error('keine exportierten Platzhalter'); }
+async function importPayloadImages(o) {
   for (const [id, rec] of Object.entries(o.images || {})) {
     if (IMG.has(id) || !/^data:image\//.test(rec.data)) continue;
     const blob = await (await fetch(rec.data)).blob(); await addImage(id, { ...rec, blob }); dbPutImg(id).catch(() => { });
   }
   for (const [id, d] of Object.entries(o.imgs || {})) if (!ST.imgs[id]) ST.imgs[id] = d;
+}
+// Exportierten bzw. kopierten Platzhalter als Inset einsetzen: das Inset zeigt ihn mit Ebenen, Annotationen und Maßstab
+async function panelIntoInset(o, p, ins) {
+  checkPanelsPayload(o);
+  $('#status').textContent = 'Platzhalter wird ins Inset gesetzt …';
+  await importPayloadImages(o);
+  const q = sanitize({ S: { ...S }, panels: [o.panels[0]] }).panels[0];
+  renewIds(q); dropMissing(q); q.label = '-';
+  Object.assign(ins, { src: 'panel', panel: q, img: null });
+  sel = p.id; selItem = { kind: 'inset', id: ins.id };
+  commit(); refreshAll();
+  toast(o.panels.length > 1 ? `Inset: erster von ${o.panels.length} Platzhaltern eingesetzt` : 'Platzhalter ins Inset gesetzt');
+}
+// Platzhalter aus Zwischenablage oder Datei hinzufügen; das übrige Projekt bleibt unverändert
+async function insertPanels(o) {
+  checkPanelsPayload(o);
+  $('#status').textContent = 'Platzhalter werden eingefügt …';
+  await importPayloadImages(o);
   const ids = [];
   for (const p of sanitize({ S: { ...S }, panels: o.panels }).panels) {
-    p.id = uid(); for (const el of [...p.texts, ...p.insets, ...p.annots, ...p.layers]) el.id = uid();
-    if (p.img && !IMG.has(p.img)) p.img = null;
-    p.layers = p.img ? p.layers.filter(L => IMG.has(L.img)) : []; for (const i of p.insets) if (i.img && !IMG.has(i.img)) i.img = null;
+    renewIds(p); dropMissing(p);
     if (ST.L.mode === 'free') while (ST.panels.some(q => Math.abs(q.x - p.x) < 1 && Math.abs(q.y - p.y) < 1)) { p.x += 20; p.y += 20; }
     ST.panels.push(p); ids.push(p.id);
   }
@@ -2503,6 +2544,14 @@ async function insertPanels(o) {
 // Dateien in einen Platzhalter (bzw. ein Inset); weitere Dateien füllen leere Platzhalter, fehlende werden ergänzt.
 // at (freie Platzierung, auf leere Fläche abgelegt): immer neue Platzhalter an dieser Stelle, passend zum Bild.
 async function loadInto(files, target, inset, at) {
+  // Exportierte Platzhalter (.json): ins Inset setzen bzw. zum Projekt hinzufügen
+  const pj = files.find(isProjFile);
+  if (pj) {
+    if (!inset) { await loadProjectFile(pj, null); return; }   // Projekt öffnen bzw. exportierte Platzhalter hinzufügen
+    try { await panelIntoInset(JSON.parse(await pj.text()), target, inset); }
+    catch (err) { console.error(err); toast(`${pj.name}: ${err.message || 'konnte nicht gelesen werden'}`); render(); }
+    return;
+  }
   files = files.filter(f => IMG_RE.test(f.name) || f.type.startsWith('image/'));
   if (!files.length) { toast('Keine unterstützte Bilddatei (PNG, JPG, TIFF)'); return; }
   $('#status').textContent = 'Lade ' + files.map(f => f.name).join(', ') + ' …';
@@ -2510,7 +2559,7 @@ async function loadInto(files, target, inset, at) {
   for (const f of files) {
     let id;
     try { id = await loadImageFile(f); } catch (err) { console.error(err); toast(`${f.name}: ${err.message || 'konnte nicht gelesen werden'}`); continue; }
-    if (inset && k === 0) { inset.src = 'image'; inset.img = id; k++; continue; }
+    if (inset && k === 0) { inset.src = 'image'; inset.img = id; delete inset.panel; k++; continue; }
     let p = k === 0 && target ? target : null, fresh = false;
     if (!p && !at) { const start = target ? ST.panels.indexOf(target) : 0; p = ST.panels.slice(start).find(q => !q.img && q !== target) || ST.panels.find(q => !q.img); }
     if (!p) {
@@ -2598,6 +2647,9 @@ view.addEventListener('dragleave', e => { if (e.target === view) view.classList.
 view.addEventListener('drop', e => {
   e.preventDefault(); view.classList.remove('dropping');
   const fs = [...e.dataTransfer.files]; if (!fs.length) return;
+  const pt = figPt(e), hi = hitInset(pt);
+  // Auf ein Inset (eigenes Bild): Bild oder exportierten Platzhalter (.json) hineinsetzen
+  if (hi) { const p = panelById(hi.h.id), ins = p.insets.find(i => i.id === hi.ir.id); if (ins.src !== 'region') { sel = p.id; loadInto(fs, p, ins); return; } }
   // Projektdatei: öffnen; den Dateizugriff (Edge/Chrome) gleich mitnehmen, damit Strg+S wieder in diese Datei speichert
   const pi = fs.findIndex(isProjFile);
   if (pi >= 0) {
@@ -2606,8 +2658,6 @@ view.addEventListener('drop', e => {
     hp.then(h => loadProjectFile(fs[pi], h && h.kind === 'file' ? h : null));
     return;
   }
-  const pt = figPt(e), hi = hitInset(pt);
-  if (hi) { const p = panelById(hi.h.id), ins = p.insets.find(i => i.id === hi.ir.id); if (ins.src !== 'region') { sel = p.id; loadInto(fs, p, ins); return; } }
   const h = hitPanel(pt);
   if (!h && ST.L.mode === 'free') { loadInto(fs, null, null, pt); return; }
   const tp = h && panelById(h.id);
@@ -2918,7 +2968,7 @@ function buildProps() {
   h += `<div class="btns"><button data-act="tadd">+ Textfeld</button></div><div class="sub">Insets</div>`;
   p.insets.forEach((t, i) => {
     const s = selItem && selItem.id === t.id ? ' style="border-color:var(--accent)"' : '';
-    h += `<div class="card"${s}><div class="row"><b>${t.src === 'region' ? 'Ausschnitt' : 'Eigenes Bild'}</b><select data-b="in${i}:corner">${optList(CORNERS, t.corner)}</select><span style="flex:1"></span>${t.src !== 'region' ? `<button class="mini" data-act="iload" data-i="${i}">Bild…</button>` : ''}<button class="mini" data-act="idel" data-i="${i}">✕</button></div>
+    h += `<div class="card"${s}><div class="row"><b>${t.src === 'region' ? 'Ausschnitt' : t.src === 'panel' ? 'Platzhalter' : 'Eigenes Bild'}</b><select data-b="in${i}:corner">${optList(CORNERS, t.corner)}</select><span style="flex:1"></span>${t.src !== 'region' ? `<button class="mini" data-act="iload" data-i="${i}" title="Bild oder exportierten Platzhalter (.platzhalter.json) wählen">Bild…</button>` : ''}<button class="mini" data-act="idel" data-i="${i}">✕</button></div>
       ${styBlock('in' + i, ['ins'], t, p)}</div>`;
   });
   h += `<div class="btns"><button data-act="iadd">+ Inset mit eigenem Bild</button><button data-act="iregion">+ Ausschnitt-Inset (Werkzeug)</button></div>`;
@@ -3500,7 +3550,9 @@ const db = (() => {
 async function dbPutImg(id) { const im = IMG.get(id); await db.put('imgs', id, { blob: im.blob, name: im.name, meta: im.meta }); }
 let saveT = null;
 function saveSoon() { clearTimeout(saveT); saveT = setTimeout(() => db.put('kv', 'state', JSON.stringify(ST)).catch(() => { }), 600); }
-const usedImgs = st => new Set(st.panels.flatMap(p => [p.img, ...p.insets.map(i => i.img), ...(p.layers || []).map(L => L.img)]).filter(Boolean));
+// Alle Bilder eines Platzhalters, auch die in Insets mit eingebettetem Platzhalter
+const panelImgs = p => [p.img, ...(p.layers || []).map(L => L.img), ...p.insets.flatMap(i => i.src === 'panel' && i.panel ? panelImgs(i.panel) : [i.img])];
+const usedImgs = st => new Set(st.panels.flatMap(panelImgs).filter(Boolean));
 async function addImage(id, rec) {
   const svg = rec.blob.type ? rec.blob.type === 'image/svg+xml' : /\.svg$/i.test(rec.name || '');   // ein gedrehtes SVG ist ein PNG, trägt aber noch den alten Namen
   const r = svg ? await rasterSvg(rec.blob) : { full: await createImageBitmap(rec.blob) };
@@ -3548,7 +3600,7 @@ async function restore() {
   for (const id of need) { try { const rec = await db.get('imgs', id); if (rec) await addImage(id, rec); } catch (err) { console.error(err); } }
   for (const id of need) if (IMG.has(id) && ST.imgs[id] && ST.imgs[id].alpha == null) ST.imgs[id].alpha = hasAlpha(id);
   for (const p of ST.panels) { if (p.img && ST.imgs[p.img] && ST.imgs[p.img].alpha && p.st.panelBg == null && p.st.panelBgOff == null) p.st.panelBgOff = true;
-    if (p.img && !IMG.has(p.img)) p.img = null; p.layers = p.img ? p.layers.filter(L => IMG.has(L.img)) : []; p.insets = p.insets.filter(i => i.src === 'region' ? p.img : true); for (const i of p.insets) if (i.img && !IMG.has(i.img)) i.img = null; }
+    dropMissing(p); }
   try { for (const k of await db.keys('imgs')) if (!need.has(k)) db.del('imgs', k); } catch { }
 }
 /* ---------- Projektdatei: Speichern, Speichern unter, Öffnen (auch per Drag & Drop) ----------
