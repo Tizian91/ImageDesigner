@@ -417,7 +417,7 @@ const DEF = {
   bg: '#ffffff', transparent: false, panelBg: '#000000', panelBgOff: false,
   frameOn: false, frameColor: '#000000', frameW: 1,
   lblOn: true, lblStyle: 'a', lblSize: 12, lblColor: '#ffffff', lblBold: true, lblItalic: false,
-  lblBox: 'none', lblBoxColor: '#000000', lblBoxAlpha: 0.6, lblBoxStroke: '#ffffff', lblBoxSW: 0, lblCorner: 'ul', lblPad: 4,
+  lblBox: 'none', lblBoxColor: '#000000', lblBoxAlpha: 0.6, lblBoxStroke: '#ffffff', lblBoxSW: 0, lblCorner: 'ul', lblPad: 4, lblPadY: 4, lblPadLock: true,
   sbColor: '#ffffff', sbW: 3, sbSize: 10, sbBold: true, sbText: 'above', sbEnds: 'none',
   sbBox: 'none', sbBoxColor: '#000000', sbBoxAlpha: 0.6, sbBoxStroke: '#ffffff', sbBoxSW: 0, sbCorner: 'lr', sbPad: 4, sbFrac: 0.25, sbSame: false,
   txtSize: 9, txtColor: '#ffffff', txtBold: false, txtBox: 'none', txtBoxColor: '#000000', txtBoxAlpha: 0.6, txtBoxStroke: '#ffffff', txtBoxSW: 0, txtPad: 4,
@@ -433,7 +433,12 @@ const DEF = {
 const NON_STYLE = ['capText', 'capOn', 'fileName', 'colHeads', 'rowHeads', 'figH', 'magZoom'];
 // Früher galt ein gemeinsamer Abstand (cornerPad) für alles in den Ecken; ältere Projekte und Stile übernehmen ihn für alle
 const PAD_KEYS = ['lblPad', 'sbPad', 'txtPad', 'insPad'];
-const padCompat = o => { if (typeof o.cornerPad === 'number') for (const k of PAD_KEYS) if (o[k] == null) o[k] = o.cornerPad; delete o.cornerPad; return o; };
+// Labels hatten früher einen Abstand für beide Richtungen (lblPad); der senkrechte (lblPadY) übernimmt ihn
+const padCompat = o => {
+  if (typeof o.cornerPad === 'number') for (const k of PAD_KEYS) if (o[k] == null) o[k] = o.cornerPad; delete o.cornerPad;
+  if (typeof o.lblPad === 'number' && o.lblPadY == null) o.lblPadY = o.lblPad;
+  return o;
+};
 const UNIT_PX = { cm: 96 / 2.54, mm: 96 / 25.4, in: 96, px: 1 };
 const toPx = (v, u) => v * (UNIT_PX[u] || 1);
 const fromPx = (v, u) => v / (UNIT_PX[u] || 1);
@@ -1489,8 +1494,9 @@ function panelOps(p, label, shared, o, hit) {
       for (const a of p.annots) inner.push(...annotOps(a, g, p));
     }
     // Elemente in den Ecken, jedes mit seinem eigenen Abstand zum Rand (pt)
-    const C = { ul: [], uc: [], ur: [], ll: [], lc: [], lr: [] }, put = (c, it, pad) => { if (it) C[c].push(Object.assign(it, { pad: pad * PT })); };
-    if (S.lblOn && label) put(v('lblCorner'), labelItem(label, p), v('lblPad'));
+    // pad: Abstand waagerecht, padY: senkrecht (bisher nur bei Labels verschieden)
+    const C = { ul: [], uc: [], ur: [], ll: [], lc: [], lr: [] }, put = (c, it, pad, padY = pad) => { if (it) C[c].push(Object.assign(it, { pad: pad * PT, padY: padY * PT })); };
+    if (S.lblOn && label) put(v('lblCorner'), labelItem(label, p), v('lblPad'), v('lblPadY'));
     const sbc = v('sbCorner'), sb = sbItem(sbInfo(p, g, shared), p);
     hit.sb = sb ? { corner: sbc } : null;
     if (sbc[0] === 'l') put(sbc, sb, v('sbPad'));
@@ -1504,9 +1510,9 @@ function panelOps(p, label, shared, o, hit) {
       let y = up ? -Infinity : Infinity;
       for (const it of C[c]) {
         const x = c[1] === 'l' ? R.x + it.pad : c[1] === 'r' ? R.x + R.w - it.pad - it.w : R.x + (R.w - it.w) / 2;
-        y = up ? Math.max(y, R.y + it.pad) : Math.min(y, R.y + R.h - it.pad);
+        y = up ? Math.max(y, R.y + it.padY) : Math.min(y, R.y + R.h - it.padY);
         inner.push(...it.draw(x, up ? y : y - it.h));
-        y += (up ? 1 : -1) * (it.h + it.pad * 0.6);
+        y += (up ? 1 : -1) * (it.h + it.padY * 0.6);
       }
     }
     if (inner.length) ops.push({ k: 'clip', ...R, ops: inner });
@@ -2890,13 +2896,13 @@ const F = {
   anMUnit: ['sel', { auto: 'automatisch', ...Object.fromEntries([...SB_UNITS, ...INV_UNITS].map(x => [x[0], x[0]])) }], anMDec: ['sel', MDEC],
   anMInv: ['sel', { both: 'g und d', g: 'nur g (reziprok)', d: 'nur d (Netzebenenabstand)' }],
   insSize: ['num', 0.05, 0.05, 0.95], insColor: ['color'], insW: ['num', 0.25, 0],
-  lblPad: ['num', 0.5, 0], sbPad: ['num', 0.5, 0], txtPad: ['num', 0.5, 0], insPad: ['num', 0.5, 0],
+  lblPad: ['num', 0.5, 0], lblPadY: ['num', 0.5, 0], lblPadLock: ['chk', 'Verhältnis sperren'], sbPad: ['num', 0.5, 0], txtPad: ['num', 0.5, 0], insPad: ['num', 0.5, 0],
 };
 for (const b of ['lbl', 'sb', 'txt', 'an']) Object.assign(F, { [b + 'Box']: ['sel', { none: 'keine', box: 'Kasten' }], [b + 'BoxColor']: ['color'], [b + 'BoxAlpha']: ['num', 0.1, 0, 1], [b + 'BoxStroke']: ['color'], [b + 'BoxSW']: ['num', 0.25, 0] });
 const boxRows = (b, when) => [['Kasten / Deckkraft', [b + 'Box', b + 'BoxColor', b + 'BoxAlpha'], when], ['Kastenrand Farbe / Breite (pt)', [b + 'BoxStroke', b + 'BoxSW'], when]];
 const isText = a => a.type === 'text', notText = a => a.type !== 'text', hasLbl = a => a.type === 'text' || isMeas(a);
 const KIND = {
-  lbl: { name: 'Label', many: 'Platzhaltern', rows: [['Größe (pt) / Farbe', ['lblSize', 'lblColor']], ['Schrift', ['lblBold', 'lblItalic']], ...boxRows('lbl'), ['Ecke / Abstand zum Rand (pt)', ['lblCorner', 'lblPad']]] },
+  lbl: { name: 'Label', many: 'Platzhaltern', rows: [['Größe (pt) / Farbe', ['lblSize', 'lblColor']], ['Schrift', ['lblBold', 'lblItalic']], ...boxRows('lbl'), ['Ecke', ['lblCorner']], ['Abstand zum Rand waagerecht / senkrecht (pt)', ['lblPad', 'lblPadY']], ['', ['lblPadLock']]] },
   sb: { name: 'Maßstabsbalken', many: 'Platzhaltern', rows: [['Farbe / Dicke (pt)', ['sbColor', 'sbW']], ['Schrift (pt)', ['sbSize', 'sbBold']], ['Beschriftung', ['sbText']], ['Enden', ['sbEnds']], ...boxRows('sb'), ['Ecke / Abstand zum Rand (pt)', ['sbCorner', 'sbPad']]] },
   frame: { name: 'Rahmen & Bildfläche', many: 'Platzhaltern', rows: [['', ['frameOn']], ['Rahmen Farbe / Breite (pt)', ['frameColor', 'frameW']], ['Hintergrund leerer Bildflächen', ['panelBg', 'panelBgOff']]] },
   txt: { name: 'Textfeld', many: 'Textfeldern', rows: [['Größe (pt) / Farbe', ['txtSize', 'txtColor', 'txtBold']], ...boxRows('txt'), ['Abstand zum Rand (pt)', ['txtPad']]] },
@@ -3109,7 +3115,12 @@ function bindProps(box, p) {
   box.querySelectorAll('[data-s]').forEach(inp => inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', () => {
     const blk = inp.closest('[data-el]'), el = obj(blk.dataset.el), k = inp.dataset.s, v = fieldVal(inp);
     if (!el || v == null) return;
-    (el.st || (el.st = {}))[k] = v;
+    el.st = el.st || {};
+    padLink(el, k, v, x => sv(x, el, p), (x, val) => {
+      el.st[x] = val;
+      const i2 = blk.querySelector(`[data-s="${x}"]`); if (i2) { i2.value = val; const pv2 = i2.closest('.pv'); if (pv2) pv2.className = 'pv own'; }
+    });
+    el.st[k] = v;
     const pv = inp.closest('.pv'); pv.className = 'pv own'; pv.title = 'eigener Wert – gilt nur hier'; inp.closest('.row').classList.add('has-own');
     const n = Object.keys(el.st).filter(x => blk.querySelector(`[data-s="${x}"]`)).length;
     blk.querySelector('.cnt').textContent = `${n} eigene${el.fix ? ' 📌' : ''}`;
@@ -3282,6 +3293,17 @@ function refreshNumbers() {
 
 /* ---------- Globale Einstellungen ---------- */
 buildStdUI();   // Standard-Stilfelder links aus der Stil-Tabelle – vor dem Anbinden aller data-k-Felder
+// Label-Abstand mit gesperrtem Verhältnis: ändert sich einer der beiden Abstände, folgt der andere im bisherigen
+// Verhältnis (gleiche Werte = diagonal). Das Verhältnis wird je Ziel gemerkt, damit es eine Null beim Tippen übersteht.
+const PAD_RATIO = new WeakMap();
+function padLink(owner, k, v, get, set) {
+  if ((k !== 'lblPad' && k !== 'lblPadY') || !get('lblPadLock')) return;
+  const x = get('lblPad'), y = get('lblPadY');
+  const r = x > 0 && y > 0 ? y / x : PAD_RATIO.get(owner) ?? (x === y ? 1 : null);
+  if (r == null) return;
+  PAD_RATIO.set(owner, r);
+  if (k === 'lblPad') set('lblPadY', r2(v * r)); else set('lblPad', r2(v / r));
+}
 function syncUI() {
   $$('[data-k]').forEach(el => { if (document.activeElement === el) return; const v = S[el.dataset.k]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
   $('#gCols').value = ST.L.cols || 2; $('#gRows').value = ST.L.rows || 2;
@@ -3297,7 +3319,10 @@ $$('[data-k]').forEach(el => {
     else if (k === 'figW') { if (!(v > 0)) return; scaleFree(v / S.figW); S.figW = v; }
     else if (k === 'figH') { if (!(v > 0)) return; S.autoH = false; scaleFree(1, v / S.figH); S.figH = v; ST.L.ratio = v / S.figW; syncUI(); }
     else if (k === 'autoH') { S.autoH = v; if (v) ST.L.ratio = S.figH / S.figW; }
-    else S[k] = v;
+    else {
+      padLink(S, k, v, x => S[x], (x, val) => { S[x] = val; $$(`[data-k="${x}"]`).forEach(i => { i.value = val; }); });
+      S[k] = v;
+    }
     if (ALL_KEYS.includes(k)) buildProps();   // rechts zeigen Felder, die dem Standard folgen, den neuen Wert
     commitSoon(); render();
   };
@@ -3623,9 +3648,14 @@ function sanitize(st) {
     q.base = { ...freshBase(), ...(p.base || {}) };
     q.layers = (Array.isArray(p.layers) ? p.layers : []).filter(L => L && L.img && Array.isArray(L.t) && L.t.length === 6 && L.t.every(Number.isFinite))
       .map(L => ({ ...newLayer(L.img, L.t), ...L, adj: { ...freshAdj(), ...(L.adj || {}) } }));
-    migrateSt(q, st.S); return q;
+    migrateSt(q, st.S); padCompatPanel(q); return q;
   });
   return st;
+}
+// Eigener bzw. fixierter Label-Abstand aus der Zeit vor dem getrennten senkrechten Abstand (auch in Insets mit Platzhalter)
+function padCompatPanel(p) {
+  if (p.st) padCompat(p.st); if (p.fix) padCompat(p.fix);
+  for (const i of p.insets || []) if (i.src === 'panel' && i.panel) padCompatPanel(i.panel);
 }
 // Ältere Projekte: eigene Werte lagen direkt am Element; Annotationen und Insets hatten den Standard beim Anlegen
 // kopiert – solche Kopien (gleich dem Standard) werden verworfen, damit die Elemente wieder dem Standard folgen.
