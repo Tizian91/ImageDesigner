@@ -235,6 +235,7 @@ kbd{font:11.5px/1 Consolas,monospace;border:1px solid var(--border);border-botto
         <option>Times New Roman</option><option>Georgia</option><option>Cambria</option><option>Palatino Linotype</option><option>Consolas</option>
       </select></div>
     <div class="row"><span>Eigene Schrift</span><input data-k="fontCustom" placeholder="z. B. Source Sans Pro" style="width:160px"></div>
+    <div class="row"><span>Dezimalzeichen</span><select data-k="decSep" title="Für Messwerte und Maßstab in der Abbildung (und im Export)"><option value="comma">Komma (1,5 µm)</option><option value="point">Punkt (1.5 µm)</option></select></div>
   </details>
 
   <details>
@@ -423,7 +424,7 @@ const DEF = {
   insSize: 0.35, insColor: '#ffffff', insW: 1, insPad: 4, insMark: true, insLines: false,
   capOn: false, capText: '', capSize: 9, capAlign: 'justify',
   sameMag: false, magZoom: 1, anDash: 'solid', anCap: 'round',
-  anEnds: 'arrows', anMVal: 'd', anMAxes: false, anLblColor: '#ffffff', anLblSame: true, anMRot: 'along', anLblGap: 2, anMUnit: 'auto', anMDec: 's3', anMInv: 'both',
+  decSep: 'comma', anEnds: 'arrows', anMVal: 'd', anMAxes: false, anLblColor: '#ffffff', anLblSame: true, anMRot: 'along', anLblGap: 2, anMUnit: 'auto', anMDec: 's3', anMInv: 'both',
   scaleWithFig: false, page: '', pageOri: 'p', pageW: 21, pageH: 29.7, pageMargin: 2.5, pageAlign: 'left', exportArea: 'figure',
   colHeads: '', rowHeads: '', headSize: 10, headBold: true, headColor: '#000000', rowRot: true
 };
@@ -1099,11 +1100,13 @@ function niceLen(m) {   // Länge in Metern (oder m⁻¹) → schöner Wert 1-2-
   const e = Math.floor(Math.log10(m)), b = m / 10 ** e, n = (b >= 5 ? 5 : b >= 2 ? 2 : 1) * 10 ** e;
   return n;
 }
-function lenLabel(meters, dim) {
+// Dezimalzeichen in der Abbildung (Stil decSep): Komma (deutsch) oder Punkt (englisch); die Oberfläche bleibt beim Komma
+const decStr = (s, sep) => sep === 'point' ? s : s.replace('.', ',');
+function lenLabel(meters, dim, sep) {
   let u = autoUnit(meters, unitsOf(dim));
   if (dim !== 'inv' && meters < 1e-9) u = ['pm', 1e-12];
   const v = +(meters / u[1]).toPrecision(6);
-  return `${String(v).replace('.', ',')} ${u[0]}`;
+  return `${decStr(String(v), sep)} ${u[0]}`;
 }
 const fmtCal = (v, dim) => dim === 'inv' ? lenLabel(v, 'inv') : fmtSI(v, 'm');
 // Gemeinsame Länge (Option „gleiche Länge“): je Dimension die kleinste automatische
@@ -1179,7 +1182,7 @@ function sbInfo(p, g, shared) {
   if (!g || !d || !d.mpp || !p.sb.on) return null;
   const dim = dimOf(p.img), uf = (unitsOf(dim).find(u => u[0] === p.sb.unit) || defUnit(dim))[1];
   const meters = p.sb.val > 0 ? p.sb.val * uf : (shared && shared[dim]) || niceLen(S.sbFrac * p.w / g.s * d.mpp);
-  return { meters, len: meters / d.mpp * g.s, label: lenLabel(meters, dim) };
+  return { meters, len: meters / d.mpp * g.s, label: lenLabel(meters, dim, sv('decSep', null, p)) };
 }
 function sbItem(info, p) {
   if (!info) return null;
@@ -1269,15 +1272,16 @@ function angSnap(V, R, q) {
 }
 const MEAS_BB = new WeakMap();   // Annotation → { c, w, h, rot } der Beschriftung (für Auswahl und Ziehen)
 const MDEC = { s3: 'automatisch (3 gültige Ziffern)', d0: '0', d1: '1', d2: '2', d3: '3' };
-const fmtNum = (x, dec) => (dec && dec[0] === 'd' ? x.toFixed(+dec.slice(1)) : String(+x.toPrecision(3))).replace('.', ',');
+const fmtNum = (x, dec, sep) => decStr(dec && dec[0] === 'd' ? x.toFixed(+dec.slice(1)) : String(+x.toPrecision(3)), sep);
 // Messwert in der Kalibrierung des Grundbilds; ohne Kalibrierung in Pixeln.
 // Reziprok kalibriert (FFT): zusätzlich Netzebenenabstand d. Strecke = Mitte → Reflex: d = 1/g; Kreis = Reflex ↔ Reflex: d = 2/Ø
 // Liefert die Teile für eigenen Text: all = Messwert wie angezeigt ({}), l = Länge bzw. Durchmesser ({l}; im FFT g),
 // d = Netzebenenabstand ({d}), a = Fläche ({a}) – jeweils mit Einheit; nicht vorhandene Teile fehlen
 function measParts(a, p, v) {
+  const num = (x, dc) => fmtNum(x, dc, v('decSep'));
   if (a.type === 'mang') {   // automatisch: eine Nachkommastelle
     const A = a.p[0], q = (i) => a.p[i] || a.p[1], d = v('anMDec');
-    const x = Math.abs(normAng(Math.atan2(q(2)[1] - A[1], q(2)[0] - A[0]) - Math.atan2(q(1)[1] - A[1], q(1)[0] - A[0]))) * 180 / Math.PI, t = `${fmtNum(x, d && d[0] === 'd' ? d : 'd1')}°`;
+    const x = Math.abs(normAng(Math.atan2(q(2)[1] - A[1], q(2)[0] - A[0]) - Math.atan2(q(1)[1] - A[1], q(1)[0] - A[0]))) * 180 / Math.PI, t = `${num(x, d && d[0] === 'd' ? d : 'd1')}°`;
     return { all: t, l: t };
   }
   const d = p.img && ST.imgs[p.img], mpp = d && d.mpp, dec = v('anMDec'), A = a.p[0], B = a.p[1] || a.p[0];
@@ -1290,17 +1294,17 @@ function measParts(a, p, v) {
   const dSp = (...gs) => {
     if (gs.some(x => !(x > 0))) return '–';
     const ds = gs.map(x => 1 / (x * mpp)), du = SB_UNITS.find(x => x[0] === want) || autoUnit(Math.max(...ds), SB_UNITS);
-    return `${ds.map(x => fmtNum(x / du[1], dec)).join(' / ')} ${du[0]}`;
+    return `${ds.map(x => num(x / du[1], dec)).join(' / ')} ${du[0]}`;
   };
   const withD = (gTxt, dv) => { if (!inv) return gTxt; const m = v('anMInv'); return m === 'g' ? gTxt : m === 'd' ? 'd = ' + dv : gTxt + '\nd = ' + dv; };
   if (a.type === 'mline') {
-    const l = `${fmtNum(L1 * k, dec)} ${u[0]}`, dv = inv ? dSp(L1) : null;
+    const l = `${num(L1 * k, dec)} ${u[0]}`, dv = inv ? dSp(L1) : null;
     return { all: withD(l, dv), l, ...(inv ? { d: dv } : {}) };
   }
   const circ = Math.abs((a.r ?? 1) - 1) < 1e-3;
-  const l = circ ? `${fmtNum(L1 * k, dec)} ${u[0]}` : `${fmtNum(Math.max(L1, L2) * k, dec)} × ${fmtNum(Math.min(L1, L2) * k, dec)} ${u[0]}`;
+  const l = circ ? `${num(L1 * k, dec)} ${u[0]}` : `${num(Math.max(L1, L2) * k, dec)} × ${num(Math.min(L1, L2) * k, dec)} ${u[0]}`;
   const dv = inv ? (circ ? dSp(L1 / 2) : dSp(Math.max(L1, L2) / 2, Math.min(L1, L2) / 2)) : null;
-  const dTxt = withD(circ ? 'Ø ' + l : l, dv), ar = `${fmtNum(Math.PI / 4 * L1 * L2 * k * k, dec)} ${sq}`, aTxt = 'A = ' + ar, w = v('anMVal');
+  const dTxt = withD(circ ? 'Ø ' + l : l, dv), ar = `${num(Math.PI / 4 * L1 * L2 * k * k, dec)} ${sq}`, aTxt = 'A = ' + ar, w = v('anMVal');
   return { all: w === 'area' ? aTxt : w === 'both' ? dTxt + '\n' + aTxt : dTxt, l, a: ar, ...(inv ? { d: dv } : {}) };
 }
 const measText = (a, p, v) => measParts(a, p, v).all;
@@ -2464,7 +2468,7 @@ const CLIP_TAG = 'ImageDesigner-Platzhalter:';
 const chosenPanels = () => msel.size > 1 ? ST.panels.filter(p => msel.has(p.id)) : [selP()].filter(Boolean);
 const nPanels = n => n > 1 ? `${n} Platzhalter` : 'Platzhalter';
 async function panelsPayload(ps) {
-  const panels = ps.map(p => { const q = JSON.parse(JSON.stringify(p)); q.fix = q.fix || {}; for (const k of ALL_KEYS) if (q.fix[k] == null) q.fix[k] = S[k]; return q; });
+  const panels = ps.map(p => { const q = JSON.parse(JSON.stringify(p)); q.fix = q.fix || {}; for (const k of FIX_KEYS) if (q.fix[k] == null) q.fix[k] = S[k]; return q; });
   const imgs = {}, images = {};
   for (const id of usedImgs({ panels })) { if (ST.imgs[id]) imgs[id] = ST.imgs[id]; const im = IMG.get(id); if (im) images[id] = { name: im.name, meta: im.meta, data: await blobURL(im.blob) }; }
   return { app: 'ImageDesigner', kind: 'panels', version: 1, panels, imgs, images };
@@ -2877,6 +2881,8 @@ const KIND = {
 };
 const kindKeys = kind => KIND[kind].rows.flatMap(r => r[1]);
 const ALL_KEYS = Object.keys(KIND).flatMap(kindKeys);
+// Beim Fixieren bzw. Kopieren eines Platzhalters festgeschrieben: alle Stilwerte plus das Dezimalzeichen
+const FIX_KEYS = [...ALL_KEYS, 'decSep'];
 function fieldHTML(k, attr, v) {
   const [t, a, b, c] = F[k];
   if (t === 'color') return `<input type="color" ${attr}${v != null ? ` value="${esc(v)}"` : ''}>`;
@@ -3216,7 +3222,7 @@ async function propAction(a, p, b, ev) {
     case 'fix': {
       const el = scopeObj(p, b.closest('[data-el]').dataset.el);
       if (el.fix) delete el.fix;
-      else { el.fix = {}; for (const k of el === p ? ALL_KEYS : kindKeys({ p: '', tx: 'txt', in: 'ins', an: 'an' }[b.closest('[data-el]').dataset.key])) el.fix[k] = el === p ? S[k] : sv(k, null, p); }
+      else { el.fix = {}; for (const k of el === p ? FIX_KEYS : kindKeys({ p: '', tx: 'txt', in: 'ins', an: 'an' }[b.closest('[data-el]').dataset.key])) el.fix[k] = el === p ? S[k] : sv(k, null, p); }
       toast(el.fix ? 'Fixiert – Änderungen am Standard wirken hier nicht mehr' : 'Gelöst – folgt wieder dem Standard');
       break;
     }
